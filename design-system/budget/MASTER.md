@@ -139,6 +139,7 @@ One display-size number per screen. Headings are sentence case. No all-caps exce
 - Set `scroll-padding-top` and `scroll-padding-bottom` on the scroll container to the heights of the top bar and tab bar, so a focused element is never hidden behind them.
 - Landscape is supported, not locked out: the same centred column, and sheets scroll internally when the screen is short. The manifest does not set `orientation`.
 - No horizontal scrolling anywhere. Long category names truncate with an ellipsis on one line; amounts never truncate.
+- **Launch images.** The installed app opens on the mark at `--mark-lg` centred on `--color-bg`, in the theme the phone is in (`public/splash/`, made by `scripts/splash.mjs`), so there is no blank or wrong-theme flash before the first screen.
 - Set `overscroll-behavior-y: contain` on the app shell so pull-down does not trigger the browser's refresh in standalone mode.
 - Reserve space for anything that loads (skeletons of the final size) so the layout does not jump.
 

@@ -61,6 +61,7 @@ These keep the PWA a clean foundation for the rewrite.
 | Sheet (`ui/Sheet.tsx`), exit held back by `motion/useExit.ts` | `.sheet(isPresented:)` with `.presentationDetents([.large])` and `.presentationDragIndicator(.visible)`. Dismissal animation and drag are built in. |
 | Dialog (`ui/Dialog.tsx`) for confirmations | `.confirmationDialog` for destructive choices, `.alert` for yes/no. |
 | Toast with Undo (`ui/Toast.tsx`) | A small overlay view with a timer. There is no system toast; keep it above the tab bar. |
+| iOS launch images (`public/splash/`, `scripts/splash.mjs`) | `UILaunchScreen` in Info.plist: the mark on the background colour asset, which follows dark mode by itself. |
 | Connectivity banner | A slim view under the navigation bar, driven by `NWPathMonitor`. |
 | `navigator.vibrate` (does nothing on iOS) | `.sensoryFeedback(.success, trigger:)` on save, `.impact` on keypad presses, `.warning` on destructive confirms. |
 
