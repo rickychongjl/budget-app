@@ -58,3 +58,11 @@ export function formatDay(date: string, today: string) {
   if (date === addDays(today, -1)) return 'Yesterday'
   return `${WEEKDAYS[new Date(toUtc(date)).getUTCDay()]} ${formatDate(date, today)}`
 }
+
+// Which date chip a transaction's date selects in the Add sheet (MASTER 9): most entries are today or yesterday, so
+// those are one tap; anything else goes through the system picker.
+export function dateChoice(date: string, today: string): 'today' | 'yesterday' | 'other' {
+  if (date === today) return 'today'
+  if (date === addDays(today, -1)) return 'yesterday'
+  return 'other'
+}

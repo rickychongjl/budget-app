@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { cycleDay, cycleElapsed, formatDate, formatDay, formatRange, todayIn } from './dates'
+import { cycleDay, cycleElapsed, formatDate, formatDay, formatRange, todayIn, dateChoice } from './dates'
 import { formatMoney } from './money'
 
 // MASTER section 11.
@@ -128,4 +128,13 @@ describe('formatDay', () => {
   test('yesterday across a month and a year', () => {
     expect(formatDay('2025-12-31', '2026-01-01')).toBe('Yesterday')
   })
+})
+
+describe('dateChoice', () => {
+  test.each([
+    ['2026-11-28', 'today'],
+    ['2026-11-27', 'yesterday'],
+    ['2026-11-26', 'other'],
+    ['2026-12-01', 'other'],
+  ])('%s is %s', (date, choice) => expect(dateChoice(date, '2026-11-28')).toBe(choice))
 })

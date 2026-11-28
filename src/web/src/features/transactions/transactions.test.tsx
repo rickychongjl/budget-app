@@ -188,8 +188,8 @@ describe('AddTransactionSheet', () => {
     // No toggle to find first: typing a note is one tap away from the moment the sheet opens.
     expect(sheet.queryByRole('button', { name: 'Add note' })).not.toBeInTheDocument()
     await userEvent.type(sheet.getByLabelText('Note'), '  Cinema  ')
-    await userEvent.clear(sheet.getByLabelText('Date'))
-    await userEvent.type(sheet.getByLabelText('Date'), '2026-09-15')
+    await userEvent.clear(sheet.getByLabelText('Pick a date'))
+    await userEvent.type(sheet.getByLabelText('Pick a date'), '2026-09-15')
     await userEvent.click(sheet.getByRole('button', { name: 'Save' }))
 
     await waitFor(async () => expect(await queued()).toHaveLength(1))
@@ -233,9 +233,9 @@ describe('AddTransactionSheet', () => {
 
     expect(follows(sheet.getByLabelText('Amount'), picker)).toBe(true)
     expect(follows(picker, sheet.getByRole('button', { name: 'Backspace' }))).toBe(true)
-    expect(follows(sheet.getByRole('button', { name: 'Backspace' }), sheet.getByLabelText('Date'))).toBe(true)
+    expect(follows(sheet.getByRole('button', { name: 'Backspace' }), sheet.getByLabelText('Pick a date'))).toBe(true)
 
-    expect(picker.compareDocumentPosition(sheet.getByLabelText('Date')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(picker.compareDocumentPosition(sheet.getByLabelText('Pick a date')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(picker.compareDocumentPosition(sheet.getByLabelText('Note')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 

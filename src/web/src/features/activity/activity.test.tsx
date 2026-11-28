@@ -180,7 +180,7 @@ describe('editing', () => {
     expect(sheet.getByLabelText('Amount')).toHaveTextContent('$42.9')
     expect(sheet.getByRole('radio', { name: 'Spending' })).toBeChecked()
     expect(sheet.getByRole('radio', { name: 'Groceries' })).toBeChecked()
-    expect(sheet.getByLabelText('Date')).toHaveValue('2026-09-12')
+    expect(sheet.getByLabelText('Pick a date')).toHaveValue('2026-09-12')
     expect(sheet.getByLabelText('Note')).toHaveValue('Weekly shop')
   })
 
@@ -210,26 +210,27 @@ describe('editing', () => {
     expect(await queued()).toEqual([])
   })
 
-  test('delete asks first, and the safe choice does nothing', async () => {
+  test('delete is not confirmed: it is queued at once, the row goes, and the toast offers Undo', async () => {
     const sheet = await openEdit('Weekly shop')
 
     await userEvent.click(sheet.getByRole('button', { name: 'Delete' }))
-    const confirm = within(await screen.findByRole('dialog', { name: 'Delete this transaction?' }))
-    await userEvent.click(confirm.getByRole('button', { name: 'Cancel' }))
 
-    expect(await queued()).toEqual([])
-    expect(screen.getByRole('dialog', { name: 'Edit transaction' })).toBeInTheDocument()
-  })
-
-  test('confirming the delete queues it and the row goes', async () => {
-    const sheet = await openEdit('Weekly shop')
-
-    await userEvent.click(sheet.getByRole('button', { name: 'Delete' }))
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Delete this transaction?' })).getByRole('button', { name: 'Delete' }))
-
+    expect(screen.queryByRole('dialog', { name: 'Delete this transaction?' })).not.toBeInTheDocument()
     await waitFor(async () => expect(await queued()).toHaveLength(1))
     expect((await queued())[0]).toMatchObject({ item: { type: 'transaction.delete', clientId: 'a' }, before: { cycleId: 'c1', categoryId: 'food', amount: 42.9 } })
     await waitFor(() => expect(rows()).toHaveLength(1))
+    expect(screen.getByRole('status')).toHaveTextContent('Deleted')
+  })
+
+  test('Undo after a delete puts the same transaction back', async () => {
+    const sheet = await openEdit('Weekly shop')
+    await userEvent.click(sheet.getByRole('button', { name: 'Delete' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+
+    await waitFor(async () => expect(await queued()).toHaveLength(2))
+    expect((await queued())[1]).toMatchObject({
+      item: { type: 'transaction.create', create: { cycleId: 'c1', categoryId: 'food', amount: 42.9, note: 'Weekly shop' } },
+    })
   })
 })
 
