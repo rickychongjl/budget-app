@@ -1,6 +1,6 @@
 import { ArrowLeft } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { useNavigate } from 'react-router'
+import { useAppNavigate } from '../navigation/useAppNavigate'
 import { BrandMark } from '../ui/BrandMark'
 import styles from './Screen.module.css'
 
@@ -16,13 +16,13 @@ type Props = {
 
 // Every routed page wraps itself in this: the top bar, then the content that scrolls under it.
 export function Screen({ title, action, back = false, children }: Props) {
-  const navigate = useNavigate()
+  const navigate = useAppNavigate()
 
   return (
     <>
       <header className={styles.topBar}>
         {back && (
-          <button type="button" className={styles.back} aria-label="Back" onClick={() => void navigate(-1)}>
+          <button type="button" className={styles.back} aria-label="Back" onClick={() => navigate(-1)}>
             <ArrowLeft aria-hidden="true" />
           </button>
         )}

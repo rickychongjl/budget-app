@@ -2,6 +2,7 @@ import { Check, ChevronDown, SearchX, ShieldCheck, Star, Trash2 } from 'lucide-r
 import { useMemo, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import type { CategoryRollup, CategoryType, CycleSummary, EditTransactionRequest, Transaction } from '../../api/types'
 import { todayIn } from '../../format/dates'
+import { useExit } from '../../motion/useExit'
 import { enqueue } from '../../offline/outbox'
 import { Button } from '../../ui/Button'
 import { categoryIcon } from '../../ui/categoryIcons'
@@ -71,7 +72,9 @@ export function EditTransactionSheet({ transaction, summary, onClose }: { transa
   return <Form summary={summary} loading={false} editing={transaction} onClose={onClose} />
 }
 
-function Form({ summary, loading, editing, onClose }: { summary: CycleSummary | null; loading: boolean; editing?: Transaction; onClose: () => void }) {
+function Form({ summary, loading, editing, onClose: onClosed }: { summary: CycleSummary | null; loading: boolean; editing?: Transaction; onClose: () => void }) {
+  // Every close slides the sheet away first (MASTER 7).
+  const { closing, close: onClose } = useExit(onClosed)
   const { me } = useSession()
   const toast = useToast()
   // Transactions need a Confirmed cycle (CLAUDE.md). Said plainly in the sheet rather than left to fail on Save.
@@ -229,6 +232,7 @@ function Form({ summary, loading, editing, onClose }: { summary: CycleSummary | 
       open
       title={editing ? 'Edit transaction' : 'Add transaction'}
       onClose={onClose}
+      closing={closing}
       footer={
         ready && (
           <Button fullWidth pending={saving} disabled={amount === 0 || !categoryId || !date} onClick={save}>

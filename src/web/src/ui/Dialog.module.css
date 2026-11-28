@@ -49,6 +49,29 @@
   }
 }
 
+/* Leaves faster than it came, and the scrim with it. */
+.leaving {
+  animation: vanish var(--dur-exit) var(--ease-in) forwards;
+  pointer-events: none;
+}
+
+.leaving::backdrop {
+  animation: fade-out var(--dur-exit) var(--ease-in) forwards;
+}
+
+@keyframes vanish {
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dialog {
     animation: fade var(--dur-press) linear !important;

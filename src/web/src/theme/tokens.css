@@ -42,6 +42,11 @@
   --dur-exit: 180ms;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  /* Screen push and pop (MASTER 7). As long as UINavigationController's push. */
+  --dur-nav: 350ms;
+  /* A critically damped spring (no overshoot), sampled: fast away, then settles. What SwiftUI's .smooth spring does.
+     Browsers without linear() ignore it and fall back to ease. */
+  --ease-spring: linear(0, 0.078 5%, 0.235 10%, 0.401 15%, 0.549 20%, 0.669 25%, 0.762 30%, 0.831 35%, 0.882 40%, 0.918 45%, 0.944 50%, 0.962 55%, 0.974 60%, 0.982 65%, 0.988 70%, 0.992 75%, 0.995 80%, 0.998 90%, 1);
 
   /* 8. Icons, 9. targets */
   --icon-md: 24px;

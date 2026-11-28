@@ -109,3 +109,14 @@
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
+
+/* The names the screen transitions use (shell/transitions.css). */
+.scroll {
+  view-transition-name: screen;
+  /* Opaque, so a sliding screen covers the one beneath it rather than showing through. */
+  background: var(--color-bg);
+}
+
+.tabBar {
+  view-transition-name: tab-bar;
+}

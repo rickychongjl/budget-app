@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CircleAlert, CloudOff } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Navigate, useNavigate } from 'react-router'
+import { Navigate } from 'react-router'
 import { api, ProblemError } from '../../api/client'
 import type { Cycle, Me } from '../../api/types'
 import { addDays, formatDate, todayIn } from '../../format/dates'
@@ -9,6 +9,7 @@ import { parseMoney } from '../../format/money'
 import { useCachedQuery } from '../../offline/useCachedQuery'
 import { Screen } from '../../shell/Screen'
 import { useOnline } from '../../shell/useOnline'
+import { useAppNavigate } from '../../navigation/useAppNavigate'
 import { Button } from '../../ui/Button'
 import { EmptyState } from '../../ui/EmptyState'
 import { Field } from '../../ui/Field'
@@ -284,7 +285,7 @@ function Start({ draft }: { draft?: Cycle }) {
 
 function Finish({ draft }: { draft: Cycle }) {
   const client = useQueryClient()
-  const navigate = useNavigate()
+  const navigate = useAppNavigate()
   const online = useOnline()
   const cycle = useCycle(draft.id)
   const [problem, setProblem] = useState<string>()
@@ -294,7 +295,7 @@ function Finish({ draft }: { draft: Cycle }) {
     onSuccess: async () => {
       navigator.vibrate?.(10)
       await client.invalidateQueries({ queryKey: ['cycles'] })
-      void navigate('/', { replace: true })
+      navigate('/', { replace: true, direction: 'pop' })
     },
     onError: (error: Error) => setProblem(error.message),
   })

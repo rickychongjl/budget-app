@@ -1,0 +1,67 @@
+/* MASTER 7, "Screen transitions": push and pop between screens with the View Transitions API (navigation/transition.ts).
+   Only the routed screen is named, so only it moves; the tab bar and the page around it hold still. The direction is on
+   <html> as data-nav while a transition runs. This is UINavigationController's push: the new screen comes in from the
+   trailing edge over the old one, which drifts a quarter of the way out; a pop is the same played backwards. */
+
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-group(tab-bar) {
+  animation: none;
+}
+
+::view-transition-group(screen) {
+  /* On a wide screen the column is centred; the slide stays inside it. */
+  overflow: clip;
+  animation-duration: var(--dur-nav);
+  animation-timing-function: var(--ease-spring);
+}
+
+::view-transition-old(screen),
+::view-transition-new(screen) {
+  animation-duration: var(--dur-nav);
+  animation-timing-function: var(--ease-spring);
+  /* Not a crossfade: both screens stay opaque and slide. */
+  mix-blend-mode: normal;
+}
+
+:root[data-nav='push']::view-transition-old(screen) {
+  animation-name: nav-drift-out;
+}
+
+:root[data-nav='push']::view-transition-new(screen) {
+  animation-name: nav-in;
+}
+
+/* A pop: the leaving screen is on top and slides away, uncovering the one underneath. */
+:root[data-nav='pop']::view-transition-old(screen) {
+  z-index: 1;
+  animation-name: nav-out;
+}
+
+:root[data-nav='pop']::view-transition-new(screen) {
+  animation-name: nav-drift-in;
+}
+
+@keyframes nav-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes nav-out {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes nav-drift-out {
+  to {
+    transform: translateX(-25%);
+  }
+}
+
+@keyframes nav-drift-in {
+  from {
+    transform: translateX(-25%);
+  }
+}

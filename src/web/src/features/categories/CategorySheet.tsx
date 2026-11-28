@@ -5,6 +5,7 @@ import { api } from '../../api/client'
 import type { CategoryRollup, CategoryType, EditCategoryRequest } from '../../api/types'
 import { todayIn } from '../../format/dates'
 import { formatMoney, parseMoney } from '../../format/money'
+import { useExit } from '../../motion/useExit'
 import { enqueue } from '../../offline/outbox'
 import { Button } from '../../ui/Button'
 import { CATEGORY_ICONS } from '../../ui/categoryIcons'
@@ -43,7 +44,8 @@ type Props = {
 // Editing works offline through the outbox and is last-write-wins per field. Adding and removing go straight to the
 // API: a new category has no server id for queued transactions to point at, and "only if it has no transactions"
 // cannot be checked against a queue the server has not seen (design section 7).
-export function CategorySheet({ cycleId, rows, editing, online, onClose }: Props) {
+export function CategorySheet({ cycleId, rows, editing, online, onClose: onClosed }: Props) {
+  const { closing, close: onClose } = useExit(onClosed)
   const client = useQueryClient()
   const toast = useToast()
   const nameField = useRef<HTMLInputElement>(null)
@@ -157,6 +159,7 @@ export function CategorySheet({ cycleId, rows, editing, online, onClose }: Props
       open
       title={title}
       onClose={onClose}
+      closing={closing}
       footer={
         <Button fullWidth pending={add.isPending} onClick={() => void save()}>
           Save

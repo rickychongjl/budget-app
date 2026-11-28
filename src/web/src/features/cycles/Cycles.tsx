@@ -1,9 +1,9 @@
 import { CalendarOff, ChevronRight, CloudOff } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router'
 import type { Cycle, CycleSummary } from '../../api/types'
 import { formatRange, todayIn } from '../../format/dates'
 import { formatMoney } from '../../format/money'
+import { PushLink } from '../../navigation/PushLink'
 import { Screen } from '../../shell/Screen'
 import { Button } from '../../ui/Button'
 import { EmptyState } from '../../ui/EmptyState'
@@ -108,7 +108,7 @@ export function Cycles() {
         <ul className={styles.list}>
           {newestFirst.map(({ cycle, rollup }) => (
             <li key={cycle.id}>
-              <Link to={`/cycles/${cycle.id}`} className={styles.row}>
+              <PushLink to={`/cycles/${cycle.id}`} className={styles.row}>
                 <span className={styles.text}>
                   <span className={styles.top}>
                     <h2 className={styles.range}>{formatRange(cycle.startDate, cycle.endDate, today)}</h2>
@@ -120,7 +120,7 @@ export function Cycles() {
                   <Accrued amount={rollup.accrued} currency={me.currency} />
                 </span>
                 <ChevronRight aria-hidden="true" className={styles.chevron} />
-              </Link>
+              </PushLink>
             </li>
           ))}
         </ul>

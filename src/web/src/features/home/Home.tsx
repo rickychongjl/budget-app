@@ -1,9 +1,9 @@
 import { Check, CircleAlert, CloudOff, Gauge, Shapes, TrendingUp, TriangleAlert, Wallet } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router'
 import type { CategoryRollup, CycleRollup } from '../../api/types'
 import { cycleDay, cycleElapsed, formatRange, todayIn } from '../../format/dates'
 import { formatMoney } from '../../format/money'
+import { PushLink } from '../../navigation/PushLink'
 import { InstallHint } from '../../pwa/InstallHint'
 import { Screen } from '../../shell/Screen'
 import buttonStyles from '../../ui/Button.module.css'
@@ -15,6 +15,7 @@ import { SegmentedControl } from '../../ui/SegmentedControl'
 import { Skeleton } from '../../ui/Skeleton'
 import { useSession } from '../auth/useSession'
 import { categoryStatus } from './categoryStatus'
+import { cycleOverview } from './overview'
 import { CategoryRow } from './CategoryRow'
 import rowStyles from './CategoryRow.module.css'
 import styles from './Home.module.css'
@@ -75,9 +76,9 @@ export function Home() {
         <EmptyState
           icon={Wallet}
           action={
-            <Link to="/onboarding" className={`${buttonStyles.button} ${buttonStyles.primary}`}>
+            <PushLink to="/onboarding" className={`${buttonStyles.button} ${buttonStyles.primary}`}>
               Set up your first cycle
-            </Link>
+            </PushLink>
           }
         >
           No budget yet. Set up your first cycle.
@@ -130,44 +131,11 @@ type OverviewProps = {
 function CycleOverview({ tab, rollup, currency, daysLeft, elapsed }: OverviewProps) {
   const money = (amount: number) => formatMoney(amount, currency)
   const isSpending = tab === 'spending'
-  const budgeted = isSpending ? rollup.debitsBudgeted : rollup.creditsBudgeted
-  const actual = isSpending ? rollup.debitsActual : rollup.creditsActual
-  const remaining = Math.round((budgeted - actual) * 100) / 100
-  // The cycle as one category, so the totals take the same status rules as a row. Over and Ahead are decided here only
-  // because the totals may include queued rows the server has not counted. spreadEvenly is on because the totals are
-  // spending, not a bill (off would read "Paid" / "still due"); no elapsed is passed, so a bill paid in one go never makes
-  // the whole cycle read as ahead of pace.
-  const status = categoryStatus(
-    {
-      categoryId: '',
-      name: '',
-      icon: '',
-      colour: '',
-      type: isSpending ? 'Debit' : 'Credit',
-      budgeted,
-      actual,
-      remaining,
-      percentUsed: budgeted === 0 ? null : (actual / budgeted) * 100,
-      status: actual > budgeted ? (isSpending ? 'Over' : 'Ahead') : 'OnTrack',
-      spreadEvenly: true,
-      autoPay: false,
-    },
-    currency,
-  )
+  const { budgeted, actual, asCategory, tiles: rawTiles } = cycleOverview(rollup, tab, daysLeft)
+  // No elapsed is passed, so a bill paid in one go never makes the whole cycle read as ahead of pace.
+  const status = categoryStatus(asCategory, currency)
   const StatusIcon = status.icon && STATUS_ICONS[status.icon]
-  const incomeRows = rollup.categories.filter((row) => row.type === 'Credit')
-  const received = incomeRows.filter((row) => row.budgeted > 0 && row.actual >= row.budgeted).length
-
-  const tiles = isSpending
-    ? [
-        ['Left to spend', money(remaining)],
-        ['Days left', String(daysLeft)],
-        ['Per day left', money(Math.max(remaining, 0) / daysLeft)],
-      ]
-    : [
-        ['Still to come', money(Math.max(remaining, 0))],
-        ['Received', `${received} of ${incomeRows.length}`],
-      ]
+  const tiles = rawTiles.map(({ label, value }) => [label, 'money' in value ? money(value.money) : value.text])
 
   return (
     <div role="group" aria-label="Cycle overview" className={styles.overview}>

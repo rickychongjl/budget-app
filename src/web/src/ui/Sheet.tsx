@@ -10,11 +10,13 @@ type Props = {
   children: ReactNode
   // Sticky at the bottom, above the safe area: where the Save button goes.
   footer?: ReactNode
+  // Playing its exit (motion/useExit): the owner has asked to close and will unmount it when the exit ends.
+  closing?: boolean
 }
 
 // ponytail: no drag-to-dismiss (plan, out of scope). Close, scrim and Escape cover it; add the drag on the handle and
 // header only (MASTER 9, Gestures) if it is missed on a real phone.
-export function Sheet({ open, title, onClose, children, footer }: Props) {
+export function Sheet({ open, title, onClose, children, footer, closing = false }: Props) {
   const modal = useModalDialog(open, onClose)
   const titleId = useId()
 
@@ -23,7 +25,7 @@ export function Sheet({ open, title, onClose, children, footer }: Props) {
   }
 
   return (
-    <dialog {...modal} className={styles.sheet} aria-labelledby={titleId}>
+    <dialog {...modal} className={`${styles.sheet} ${closing ? styles.closing : ''}`} aria-labelledby={titleId}>
       <div className={styles.panel}>
         <div className={styles.handle} aria-hidden="true" />
         <header className={styles.header}>

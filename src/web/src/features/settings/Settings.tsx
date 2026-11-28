@@ -1,13 +1,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CircleAlert, Download, LogOut, Trash2 } from 'lucide-react'
 import { useId, useMemo, useRef, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
 import { api, NetworkError } from '../../api/client'
 import type { Cycle, Me } from '../../api/types'
 import { addDays, formatDate, todayIn } from '../../format/dates'
 import { Screen } from '../../shell/Screen'
 import { useOnline } from '../../shell/useOnline'
 import { getPreference, setPreference, type ThemePreference } from '../../theme/theme'
+import { useExit } from '../../motion/useExit'
+import { useAppNavigate } from '../../navigation/useAppNavigate'
 import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
 import { Dialog } from '../../ui/Dialog'
@@ -30,7 +31,7 @@ const THEMES = [
 export function Settings() {
   const { me, signOut } = useSession()
   const toast = useToast()
-  const navigate = useNavigate()
+  const navigate = useAppNavigate()
   const current = useCurrentCycle()
   const [theme, setTheme] = useState<ThemePreference>(getPreference)
   const [leaving, setLeaving] = useState(false)
@@ -65,7 +66,7 @@ export function Settings() {
 
       <section className={styles.section}>
         <h2 className={styles.heading}>Budget</h2>
-        <Card onClick={() => void navigate('/settings/categories')}>
+        <Card onClick={() => navigate('/settings/categories')}>
           {/* Spans: the tappable card is a button, which may only hold phrasing content. */}
           <span className={styles.name}>Categories and budgets</span>
           <span className={styles.detail}>For the current cycle and the ones after it.</span>
@@ -154,7 +155,8 @@ function DeleteAccount({ exportId }: { exportId: string }) {
 }
 
 // A Sheet rather than a Dialog because it holds a field (MASTER 9: a Dialog is for confirmations only).
-function DeleteAccountSheet({ onClose, onExportFirst }: { onClose: () => void; onExportFirst: () => void }) {
+function DeleteAccountSheet({ onClose: onClosed, onExportFirst }: { onClose: () => void; onExportFirst: () => void }) {
+  const { closing, close: onClose } = useExit(onClosed)
   const { signOut } = useSession()
   const toast = useToast()
   const online = useOnline()
@@ -192,6 +194,7 @@ function DeleteAccountSheet({ onClose, onExportFirst }: { onClose: () => void; o
     <Sheet
       open
       title="Delete your account?"
+      closing={closing}
       // Once the request is in flight the answer decides what happens next, so the sheet stays until it comes.
       onClose={() => !remove.isPending && onClose()}
       footer={

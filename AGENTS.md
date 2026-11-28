@@ -91,6 +91,10 @@ Hard rules (details in MASTER):
 - `/kit` (dev server only, dropped from the production build) shows every `ui/` component in every state.
 - **PWA** (`vite-plugin-pwa`, all of it in `vite.config.ts` and `src/pwa/`): the service worker precaches the app shell and caches exactly one API answer, `GET /api/me`, network-first, because `SessionGate` needs it before anything can render offline; sign-out clears it. Never add `/api/cycles/*` or `/api/reports/*` to the worker: a worker-served answer lands in Dexie with a fresh timestamp and the overlay drops queued rows as already counted. `/api`, `/auth` and `/health` are on the navigation denylist, so the worker never answers them with `index.html`. A new build is offered (`UpdatePrompt`, a sticky toast with Update), never applied unasked. `InstallHint` sits on Home until dismissed or installed; it is the only place the browser is asked about installing. The mark is `public/favicon.svg`; the PNGs beside it are rasterised from it (headless Edge), so change the SVG and regenerate them together.
 
+### Native iOS foundation
+
+The PWA is the app in daily use; a native SwiftUI rewrite of `src/web` follows once there is a Mac. Build web work so it ports: rules in pure `.ts` modules with no React or DOM (the component only formats and draws), values only from `tokens.css`, and iOS's own patterns (push and pop, sheets, Edit mode, grouped lists) rather than web-only inventions. `docs/ios-native-mapping.md` maps every pattern to its SwiftUI equivalent; update it when you add or change one.
+
 ## TDD loop
 
 Failing test, minimal code, refactor. Write the test first, watch it fail for the right reason, then implement.
