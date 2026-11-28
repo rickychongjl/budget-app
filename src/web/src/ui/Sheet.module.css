@@ -27,6 +27,13 @@
   max-height: 90dvh;
 }
 
+/* Only here does a vertical drag move the sheet; the body below scrolls as normal. */
+.grip {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 .handle {
   width: 36px;
   height: 4px;
