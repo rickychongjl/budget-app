@@ -72,3 +72,22 @@
 .positive {
   color: var(--color-positive);
 }
+
+/* Where the last save went (MASTER 9, Add-transaction sheet): tinted once the sheet has gone, then fades back. */
+.landed {
+  animation: landed 1000ms var(--ease-out) var(--dur-exit) backwards;
+}
+
+/* Holds the tint long enough to be seen, then lets it go. */
+@keyframes landed {
+  0%,
+  40% {
+    background: var(--color-primary-soft);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landed {
+    animation: none;
+  }
+}

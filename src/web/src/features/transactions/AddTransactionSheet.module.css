@@ -184,3 +184,14 @@ button.chip:focus-visible {
 .radio:checked ~ .check {
   visibility: visible;
 }
+
+/* MASTER 9: each key press pulses the amount, the visible stand-in for a key click. Restarted by remounting. */
+.pulse {
+  animation: pulse var(--dur-press) var(--ease-out);
+}
+
+@keyframes pulse {
+  50% {
+    transform: scale(1.04);
+  }
+}

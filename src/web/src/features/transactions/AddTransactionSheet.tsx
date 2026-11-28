@@ -21,6 +21,8 @@ import { useCurrentCycle } from '../home/useCurrentCycle'
 import styles from './AddTransactionSheet.module.css'
 import { Keypad } from './Keypad'
 import { amountOf, press, textOf } from './amountInput'
+import { markSaved } from './lastSaved'
+import { tokenMs } from '../../motion/motion'
 
 const TYPES = [
   { value: 'Debit', label: 'Spending' },
@@ -88,6 +90,10 @@ function Form({ summary, loading, editing, onClose: onClosed }: { summary: Cycle
   const [date, setDate] = useState(() => editing?.occurredOn ?? todayIn(me.timeZone))
   const [note, setNote] = useState(editing?.note ?? '')
   const [saving, setSaving] = useState(false)
+  // Shown on Save for a beat before the sheet goes: the visible half of the haptic iOS will not play.
+  const [saved, setSaved] = useState(false)
+  // Each key press restarts the amount's pulse.
+  const [presses, setPresses] = useState(0)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   // Read once, when the sheet opens: pinning happens on the Categories screen, never while this sheet is up.
   const [favourites] = useState(readFavourites)
@@ -184,6 +190,8 @@ function Form({ summary, loading, editing, onClose: onClosed }: { summary: Cycle
       if (Object.keys(edit).length > 0) {
         await enqueue({ type: 'transaction.edit', clientId: editing.clientId, edit }, before)
         navigator.vibrate?.(10)
+        markSaved(categoryId)
+        await confirmSaved()
         toast.show({ message: 'Saved' })
       }
       return onClose()
@@ -200,11 +208,19 @@ function Form({ summary, loading, editing, onClose: onClosed }: { summary: Cycle
       // Private mode: the list just keeps the cycle's order.
     }
     navigator.vibrate?.(10)
+    markSaved(categoryId)
+    await confirmSaved()
     onClose()
     toast.show({
       message: 'Saved',
       action: { label: 'Undo', onAction: () => void enqueue({ type: 'transaction.delete', clientId }, { cycleId, categoryId, amount }) },
     })
+  }
+
+  async function confirmSaved() {
+    setSaved(true)
+    const wait = tokenMs('--dur-base')
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
   }
 
   async function remove() {
@@ -224,6 +240,7 @@ function Form({ summary, loading, editing, onClose: onClosed }: { summary: Cycle
     }
     if (/^[\d.]$/.test(event.key) || event.key === 'Backspace') {
       setText((now) => press(now, event.key === 'Backspace' ? 'back' : event.key))
+      setPresses((count) => count + 1)
     }
   }
 
@@ -235,8 +252,8 @@ function Form({ summary, loading, editing, onClose: onClosed }: { summary: Cycle
       closing={closing}
       footer={
         ready && (
-          <Button fullWidth pending={saving} disabled={amount === 0 || !categoryId || !date} onClick={save}>
-            Save
+          <Button fullWidth pending={saving && !saved} icon={saved ? Check : undefined} disabled={amount === 0 || !categoryId || !date} onClick={save}>
+            {saved ? 'Saved' : 'Save'}
           </Button>
         )
       }
@@ -262,7 +279,7 @@ function Form({ summary, loading, editing, onClose: onClosed }: { summary: Cycle
           }}
         />
 
-        <p aria-label="Amount" className={`${styles.amount} num`}>
+        <p key={presses} aria-label="Amount" className={`${styles.amount} ${presses > 0 ? styles.pulse : ''} num`}>
           {sign < 0 && '−'}
           <span className={styles.symbol}>{symbol}</span>
           {text || '0'}
@@ -299,7 +316,12 @@ function Form({ summary, loading, editing, onClose: onClosed }: { summary: Cycle
           </div>
         )}
 
-        <Keypad onKey={(key) => setText((now) => press(now, key))} />
+        <Keypad
+          onKey={(key) => {
+            setText((now) => press(now, key))
+            setPresses((count) => count + 1)
+          }}
+        />
 
         <Field label="Date" type="date" value={date} onChange={(event) => setDate(event.target.value)} />
 
