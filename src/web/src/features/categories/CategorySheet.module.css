@@ -106,3 +106,22 @@
   font: var(--text-label);
   color: var(--color-text-muted);
 }
+
+/* The live preview at the top: chip, name and budget, as the row will read. */
+.preview {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font: var(--text-heading);
+}
+
+.previewName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
