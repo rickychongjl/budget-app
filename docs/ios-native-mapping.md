@@ -55,6 +55,7 @@ These keep the PWA a clean foundation for the rewrite.
 |---|---|
 | Tab bar (`shell/AppShell.tsx`): Home, Activity, Add, Cycles, Settings | `TabView`. Add is not a tab: a floating button over the tab bar (or a toolbar `+`) that presents the Add sheet. |
 | Push and pop (`navigation/transition.ts`, View Transitions, `PushLink`, `useAppNavigate`) | `NavigationLink` and `navigationDestination`. The slide, the edge back-swipe and the title animation come for free. |
+| Large title on tab roots (`shell/Screen.tsx`, IntersectionObserver) | Free: `.navigationTitle` with `.navigationBarTitleDisplayMode(.large)` on roots and `.inline` on pushed screens. |
 | Back button in `Screen` | The system back button. |
 | Edge swipe back (`shell/useEdgeSwipe.ts`, rules in `navigation/edgeSwipe.ts`) | Free: `NavigationStack`'s interactive pop, with the previous screen drawn underneath. Drop the PWA code. |
 | Tap the tab you are on: scroll to top, or pop to root (`navigation/routes.ts` `tabTapAction`) | The system's own `TabView` behaviour. |

@@ -40,6 +40,32 @@
   white-space: nowrap;
 }
 
+/* A tab root's bar: no hairline and no title until the large title has scrolled under it. */
+.largeBar {
+  border-bottom-color: transparent;
+  transition: border-color var(--dur-fast);
+}
+
+.largeBar[data-collapsed='true'] {
+  border-bottom-color: var(--color-border);
+}
+
+.barTitle {
+  opacity: 0;
+  transition: opacity var(--dur-fast);
+}
+
+.largeBar[data-collapsed='true'] .barTitle {
+  opacity: 1;
+}
+
+.largeTitle {
+  padding: var(--space-2) var(--space-4) 0;
+  overflow-wrap: anywhere;
+  font: var(--text-display);
+  letter-spacing: var(--tracking-display);
+}
+
 /* minmax(0, 1fr): a nowrap child must truncate, not widen the page (found on /kit in slice 2).
    Gutter 16, sections 24 apart, and room at the end so the last row clears the toast. */
 .content {
