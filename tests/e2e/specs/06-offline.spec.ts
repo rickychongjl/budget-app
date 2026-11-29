@@ -33,7 +33,9 @@ test('adding or removing a category needs a connection, and says so instead of f
   await expect(page.getByRole('button', { name: 'Add category' })).toBeDisabled()
   await expect(page.getByText('Adding or removing a category needs a connection.')).toBeVisible()
 
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Remove Fun' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Done' }).click()
 
   // Editing still works: it goes through the outbox.
   await page.getByRole('button', { name: 'Edit Fun' }).click()

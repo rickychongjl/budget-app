@@ -5,9 +5,11 @@ import { api } from '../../api/client'
 import type { CategoryRollup, CategoryType, EditCategoryRequest } from '../../api/types'
 import { todayIn } from '../../format/dates'
 import { formatMoney, parseMoney } from '../../format/money'
+import { useExit } from '../../motion/useExit'
 import { enqueue } from '../../offline/outbox'
 import { Button } from '../../ui/Button'
-import { CATEGORY_ICONS } from '../../ui/categoryIcons'
+import { CATEGORY_ICONS, categoryIcon } from '../../ui/categoryIcons'
+import { IconChip } from '../../ui/IconChip'
 import { Dialog } from '../../ui/Dialog'
 import { Field } from '../../ui/Field'
 import { SegmentedControl } from '../../ui/SegmentedControl'
@@ -35,22 +37,25 @@ type Props = {
   rows: CategoryRollup[]
   // Absent when adding.
   editing?: CategoryRollup
+  // Adding from a suggestion (onboarding's starter chips): the name, type and icon filled in, the budget left to the user.
+  preset?: { name: string; type: CategoryType; icon: string }
   onClose: () => void
 }
 
-// Editing works offline through the outbox and is last-write-wins per field. Adding goes straight to the API: a new
-// category has no server id for queued transactions to point at (design section 7). Favourite and remove are on the
-// list's rows (Categories.tsx).
-export function CategorySheet({ cycleId, rows, editing, onClose }: Props) {
+// Editing works offline through the outbox and is last-write-wins per field. Adding and removing go straight to the
+// API: a new category has no server id for queued transactions to point at, and "only if it has no transactions"
+// cannot be checked against a queue the server has not seen (design section 7).
+export function CategorySheet({ cycleId, rows, editing, preset, onClose: onClosed }: Props) {
+  const { closing, close: onClose } = useExit(onClosed)
   const client = useQueryClient()
   const toast = useToast()
   const nameField = useRef<HTMLInputElement>(null)
   const budgetField = useRef<HTMLInputElement>(null)
 
-  const [type, setType] = useState<CategoryType>(editing?.type ?? 'Debit')
-  const [name, setName] = useState(editing?.name ?? '')
+  const [type, setType] = useState<CategoryType>(editing?.type ?? preset?.type ?? 'Debit')
+  const [name, setName] = useState(editing?.name ?? preset?.name ?? '')
   const [budget, setBudget] = useState(editing ? editing.budgeted.toFixed(2) : '')
-  const [icon, setIcon] = useState(editing?.icon ?? 'tag')
+  const [icon, setIcon] = useState(editing?.icon ?? preset?.icon ?? 'tag')
   const [spent, setSpent] = useState<'spread' | 'once'>(editing?.spreadEvenly === false ? 'once' : 'spread')
   // Whether the person touched "How is it spent?". An answer that leaves spreadEvenly out must not be read as
   // "it is a spread cost", which would turn a bill into one the moment anything else on the sheet was saved.
@@ -140,6 +145,7 @@ export function CategorySheet({ cycleId, rows, editing, onClose }: Props) {
       open
       title={title}
       onClose={onClose}
+      closing={closing}
       footer={
         <Button fullWidth pending={add.isPending} onClick={() => void save()}>
           Save
@@ -147,6 +153,12 @@ export function CategorySheet({ cycleId, rows, editing, onClose }: Props) {
       }
     >
       <div className={styles.form}>
+        {/* What the choices below add up to, live: the row as it will appear on Home and in the Add sheet. */}
+        <div className={styles.preview} aria-hidden="true">
+          <IconChip icon={categoryIcon(icon)} colour={colour} />
+          <span className={styles.previewName}>{name.trim() || (type === 'Debit' ? 'New spending category' : 'New income category')}</span>
+          <span className="num">{formatMoney(parseMoney(budget) ?? 0, me.currency)}</span>
+        </div>
         {problem && (
           <p role="alert" className={styles.problem}>
             <CircleAlert aria-hidden="true" className={styles.problemIcon} />
@@ -157,6 +169,7 @@ export function CategorySheet({ cycleId, rows, editing, onClose }: Props) {
         {/* Debit or credit is fixed for the life of the category, so it is only asked when adding. */}
         {!editing && <SegmentedControl label="Type" options={TYPES} value={type} onChange={setType} />}
 
+        {/* How it is spent shapes what the budget means, so it is asked before the name and the budget. */}
         {type === 'Debit' && (
           <div className={styles.group}>
             {/* Drawn as well as announced: the segments alone ("In one go") do not say what is being asked. */}

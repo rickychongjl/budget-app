@@ -1,11 +1,11 @@
-import { Check, ChevronDown, SearchX, ShieldCheck, Star, Trash2 } from 'lucide-react'
+import { CalendarDays, Check, ChevronDown, SearchX, ShieldCheck, Star, Trash2 } from 'lucide-react'
 import { useMemo, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import type { CategoryRollup, CategoryType, CycleSummary, EditTransactionRequest, Transaction } from '../../api/types'
-import { todayIn } from '../../format/dates'
+import { addDays, dateChoice, formatDay, todayIn } from '../../format/dates'
+import { useExit } from '../../motion/useExit'
 import { enqueue } from '../../offline/outbox'
 import { Button } from '../../ui/Button'
 import { categoryIcon } from '../../ui/categoryIcons'
-import { Dialog } from '../../ui/Dialog'
 import { EmptyState } from '../../ui/EmptyState'
 import { Field } from '../../ui/Field'
 import { IconChip } from '../../ui/IconChip'
@@ -20,6 +20,8 @@ import { useCurrentCycle } from '../home/useCurrentCycle'
 import styles from './AddTransactionSheet.module.css'
 import { Keypad } from './Keypad'
 import { amountOf, press, textOf } from './amountInput'
+import { markSaved } from './lastSaved'
+import { tokenMs } from '../../motion/motion'
 
 const TYPES = [
   { value: 'Debit', label: 'Spending' },
@@ -71,7 +73,9 @@ export function EditTransactionSheet({ transaction, summary, onClose }: { transa
   return <Form summary={summary} loading={false} editing={transaction} onClose={onClose} />
 }
 
-function Form({ summary, loading, editing, onClose }: { summary: CycleSummary | null; loading: boolean; editing?: Transaction; onClose: () => void }) {
+function Form({ summary, loading, editing, onClose: onClosed }: { summary: CycleSummary | null; loading: boolean; editing?: Transaction; onClose: () => void }) {
+  // Every close slides the sheet away first (MASTER 7).
+  const { closing, close: onClose } = useExit(onClosed)
   const { me } = useSession()
   const toast = useToast()
   // Transactions need a Confirmed cycle (CLAUDE.md). Said plainly in the sheet rather than left to fail on Save.
@@ -82,10 +86,14 @@ function Form({ summary, loading, editing, onClose }: { summary: CycleSummary | 
   const [text, setText] = useState(() => (editing ? textOf(Math.abs(editing.amount)) : ''))
   const [search, setSearch] = useState('')
   const [categoryId, setCategoryId] = useState<string | null>(editing?.categoryId ?? null)
-  const [date, setDate] = useState(() => editing?.occurredOn ?? todayIn(me.timeZone))
+  const today = todayIn(me.timeZone)
+  const [date, setDate] = useState(() => editing?.occurredOn ?? today)
   const [note, setNote] = useState(editing?.note ?? '')
   const [saving, setSaving] = useState(false)
-  const [confirmingDelete, setConfirmingDelete] = useState(false)
+  // Shown on Save for a beat before the sheet goes: the visible half of the haptic iOS will not play.
+  const [saved, setSaved] = useState(false)
+  // Each key press restarts the amount's pulse.
+  const [presses, setPresses] = useState(0)
   // Read once, when the sheet opens: pinning happens on the Categories screen, never while this sheet is up.
   const [favourites] = useState(readFavourites)
   const [uses] = useState(readUses)
@@ -181,6 +189,8 @@ function Form({ summary, loading, editing, onClose }: { summary: CycleSummary | 
       if (Object.keys(edit).length > 0) {
         await enqueue({ type: 'transaction.edit', clientId: editing.clientId, edit }, before)
         navigator.vibrate?.(10)
+        markSaved(categoryId)
+        await confirmSaved()
         toast.show({ message: 'Saved' })
       }
       return onClose()
@@ -197,6 +207,8 @@ function Form({ summary, loading, editing, onClose }: { summary: CycleSummary | 
       // Private mode: the list just keeps the cycle's order.
     }
     navigator.vibrate?.(10)
+    markSaved(categoryId)
+    await confirmSaved()
     onClose()
     toast.show({
       message: 'Saved',
@@ -204,14 +216,33 @@ function Form({ summary, loading, editing, onClose }: { summary: CycleSummary | 
     })
   }
 
+  async function confirmSaved() {
+    setSaved(true)
+    const wait = tokenMs('--dur-base')
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
+  }
+
   async function remove() {
     if (!editing) {
       return
     }
-    await enqueue({ type: 'transaction.delete', clientId: editing.clientId }, before)
+    const gone = editing
+    await enqueue({ type: 'transaction.delete', clientId: gone.clientId }, before)
     navigator.vibrate?.(10)
     onClose()
-    toast.show({ message: 'Deleted' })
+    // Reversible, so not confirmed first (MASTER 9, Dialog). Undo puts it back as a new transaction with the same
+    // details: the old one's id is spent.
+    toast.show({
+      message: 'Deleted',
+      action: {
+        label: 'Undo',
+        onAction: () =>
+          void enqueue({
+            type: 'transaction.create',
+            create: { clientId: crypto.randomUUID(), cycleId: gone.cycleId, categoryId: gone.categoryId, amount: gone.amount, occurredOn: gone.occurredOn, note: gone.note },
+          }),
+      },
+    })
   }
 
   // A hardware keyboard types into the amount too, unless the focus is in a real field.
@@ -221,6 +252,7 @@ function Form({ summary, loading, editing, onClose }: { summary: CycleSummary | 
     }
     if (/^[\d.]$/.test(event.key) || event.key === 'Backspace') {
       setText((now) => press(now, event.key === 'Backspace' ? 'back' : event.key))
+      setPresses((count) => count + 1)
     }
   }
 
@@ -229,10 +261,11 @@ function Form({ summary, loading, editing, onClose }: { summary: CycleSummary | 
       open
       title={editing ? 'Edit transaction' : 'Add transaction'}
       onClose={onClose}
+      closing={closing}
       footer={
         ready && (
-          <Button fullWidth pending={saving} disabled={amount === 0 || !categoryId || !date} onClick={save}>
-            Save
+          <Button fullWidth pending={saving && !saved} icon={saved ? Check : undefined} disabled={amount === 0 || !categoryId || !date} onClick={save}>
+            {saved ? 'Saved' : 'Save'}
           </Button>
         )
       }
@@ -258,7 +291,7 @@ function Form({ summary, loading, editing, onClose }: { summary: CycleSummary | 
           }}
         />
 
-        <p aria-label="Amount" className={`${styles.amount} num`}>
+        <p key={presses} aria-label="Amount" className={`${styles.amount} ${presses > 0 ? styles.pulse : ''} num`}>
           {sign < 0 && '−'}
           <span className={styles.symbol}>{symbol}</span>
           {text || '0'}
@@ -295,39 +328,57 @@ function Form({ summary, loading, editing, onClose }: { summary: CycleSummary | 
           </div>
         )}
 
-        <Keypad onKey={(key) => setText((now) => press(now, key))} />
+        <Keypad
+          onKey={(key) => {
+            setText((now) => press(now, key))
+            setPresses((count) => count + 1)
+          }}
+        />
 
-        <Field label="Date" type="date" value={date} onChange={(event) => setDate(event.target.value)} />
+        {/* Today and Yesterday are one tap; Pick… is the system date picker, and once used its chip says the date. */}
+        <fieldset className={styles.dates}>
+          <legend className={styles.legend}>Date</legend>
+          <div className={styles.chips}>
+            {(['today', 'yesterday'] as const).map((choice) => (
+              <label key={choice} className={styles.chip}>
+                <input
+                  type="radio"
+                  name="date"
+                  className={styles.radio}
+                  checked={dateChoice(date, today) === choice}
+                  onChange={() => setDate(choice === 'today' ? today : addDays(today, -1))}
+                />
+                <Check aria-hidden="true" className={styles.chipTick} />
+                <span className={styles.chipName}>{choice === 'today' ? 'Today' : 'Yesterday'}</span>
+              </label>
+            ))}
+            <label className={`${styles.chip} ${dateChoice(date, today) === 'other' ? styles.chipOn : ''}`}>
+              <input
+                type="date"
+                aria-label="Pick a date"
+                className={styles.radio}
+                value={date}
+                required
+                // A tap anywhere on the chip opens the picker, not only on the browser's own calendar icon.
+                onClick={(event) => event.currentTarget.showPicker?.()}
+                onChange={(event) => setDate(event.target.value)}
+              />
+              {dateChoice(date, today) === 'other' ? <Check aria-hidden="true" className={styles.chipTickOn} /> : <CalendarDays aria-hidden="true" className={styles.chevron} />}
+              <span className={styles.chipName}>{dateChoice(date, today) === 'other' && date ? formatDay(date, today) : 'Pick…'}</span>
+            </label>
+          </div>
+        </fieldset>
 
         {/* Always on screen (MASTER 9): optional, not hidden behind a button. Full width rather than beside the date,
             so a note has room to be read back while it is typed. */}
         <Field label="Note" value={note} maxLength={me.isDemo ? 200 : 280} onChange={(event) => setNote(event.target.value)} />
 
         {editing && (
-          <Button variant="destructive" icon={Trash2} onClick={() => setConfirmingDelete(true)}>
+          <Button variant="destructive" icon={Trash2} onClick={() => void remove()}>
             Delete
           </Button>
         )}
       </div>
-
-      {/* Inside the sheet so that it stacks above it: both are modal dialogs. Safe choice on the left (MASTER 9). */}
-      <Dialog
-        open={confirmingDelete}
-        title="Delete this transaction?"
-        onClose={() => setConfirmingDelete(false)}
-        actions={
-          <>
-            <Button variant="secondary" onClick={() => setConfirmingDelete(false)}>
-              Cancel
-            </Button>
-            <Button variant="destructive" onClick={remove}>
-              Delete
-            </Button>
-          </>
-        }
-      >
-        It will be removed from this cycle's totals.
-      </Dialog>
     </Sheet>
   )
 }

@@ -13,7 +13,7 @@
   color: var(--color-text);
   box-shadow: var(--shadow-float);
   overflow: hidden;
-  animation: rise var(--dur-base) var(--ease-out);
+  animation: rise var(--dur-base) var(--ease-spring);
 }
 
 .sheet::backdrop {
@@ -25,6 +25,13 @@
   display: flex;
   flex-direction: column;
   max-height: 90dvh;
+}
+
+/* Only here does a vertical drag move the sheet; the body below scrolls as normal. */
+.grip {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .handle {
@@ -81,8 +88,15 @@
   background: var(--color-surface);
 }
 
-/* ponytail: enter is animated, exit is instant (the element unmounts). MASTER's --dur-exit needs the close to be delayed
-   until a transition ends; add it with `transition-behavior: allow-discrete` once Safari 17.4 is the floor. */
+/* MASTER 7: it leaves the way it came, faster. The owner holds the unmount back for --dur-exit (motion/useExit). */
+.closing {
+  animation: sink var(--dur-exit) var(--ease-in) forwards;
+}
+
+.closing::backdrop {
+  animation: fade-out var(--dur-exit) var(--ease-in) forwards;
+}
+
 @keyframes rise {
   from {
     transform: translateY(100%);
@@ -91,6 +105,18 @@
 
 @keyframes fade {
   from {
+    opacity: 0;
+  }
+}
+
+@keyframes sink {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes fade-out {
+  to {
     opacity: 0;
   }
 }
