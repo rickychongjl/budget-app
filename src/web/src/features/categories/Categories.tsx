@@ -24,6 +24,7 @@ import { PremiumNote } from '../plans/PremiumNote'
 import styles from './Categories.module.css'
 import { CategorySheet } from './CategorySheet'
 import { readFavourites, toggleFavourite } from './favourites'
+import { startersFor, type Starter } from './starters'
 
 // /settings/categories. Categories and budgets are a snapshot of one cycle (story "Settings 7"), so the screen is always
 // about one cycle: the current one, or an upcoming one. A past cycle's are read-only and are not offered.
@@ -110,10 +111,11 @@ export function EditToggle({ mode, onChange }: { mode: ListMode; onChange: (mode
 // Two modes, as an iOS list has (UITableView editing, SwiftUI EditButton): View is a clean list where a row opens its
 // sheet and the star pins it; Edit adds remove, the move buttons and the drag handle. Without a `mode` from the
 // screen's top bar, the list shows its own Edit / Done.
-export function CategoryList({ cycleId, online, mode: given }: { cycleId: string; online: boolean; mode?: ListMode }) {
+export function CategoryList({ cycleId, online, mode: given, starters = false }: { cycleId: string; online: boolean; mode?: ListMode; starters?: boolean }) {
   const { me } = useSession()
   const cycle = useCycle(cycleId)
   const [editing, setEditing] = useState<CategoryRollup | 'new' | null>(null)
+  const [preset, setPreset] = useState<Starter>()
   const [own, setOwn] = useState<ListMode>('view')
   const mode = given ?? own
   // Per device, so pinning needs no connection and queues nothing (MASTER 9, Add-transaction sheet).
@@ -288,6 +290,34 @@ export function CategoryList({ cycleId, online, mode: given }: { cycleId: string
         )
       })}
 
+      {/* Onboarding: the usual categories as one-tap suggestions, each opening the sheet filled in but for the budget. */}
+      {starters && cycle.data && !full && startersFor(rows.map((row) => row.name)).length > 0 && (
+        <div className={styles.starters}>
+          <p className={styles.reason}>Suggestions</p>
+          <div className={styles.starterChips}>
+            {startersFor(rows.map((row) => row.name)).map((starter) => {
+              const Icon = categoryIcon(starter.icon)
+              return (
+                <button
+                  key={starter.name}
+                  type="button"
+                  className={styles.starter}
+                  disabled={!online}
+                  aria-label={`Add ${starter.name}`}
+                  onClick={() => {
+                    setPreset(starter)
+                    setEditing('new')
+                  }}
+                >
+                  <Icon aria-hidden="true" className={styles.starterIcon} />
+                  {starter.name}
+                  <Plus aria-hidden="true" className={styles.starterPlus} />
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
       {cycle.data && (
         <Button variant="secondary" icon={Plus} disabled={!online || full} onClick={() => setEditing('new')}>
           Add category
@@ -325,7 +355,18 @@ export function CategoryList({ cycleId, online, mode: given }: { cycleId: string
         It is removed from this cycle only. A category with transactions in this cycle cannot be removed.
       </Dialog>
 
-      {editing && <CategorySheet cycleId={cycleId} rows={rows} editing={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
+      {editing && (
+        <CategorySheet
+          cycleId={cycleId}
+          rows={rows}
+          editing={editing === 'new' ? undefined : editing}
+          preset={editing === 'new' ? preset : undefined}
+          onClose={() => {
+            setEditing(null)
+            setPreset(undefined)
+          }}
+        />
+      )}
     </>
   )
 }

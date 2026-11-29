@@ -78,7 +78,7 @@ These keep the PWA a clean foundation for the rewrite.
 | Settings (`/settings`) | `Form` (inset grouped) | `ui/ListGroup` is a `Section` with a header and footer; `ListRow` with a value is a `LabeledContent`, and one that opens a sheet is a `Button` that sets the sheet's state. Start date and Profile are edited in sheets, as in the PWA. |
 | Categories (`/settings/categories`) | `List` with `EditButton`, `.onMove`, `.onDelete` | Edit mode is the native home of reorder and remove. |
 | Category sheet | `.sheet` with a `Form` | |
-| Onboarding (`/onboarding`) | A full-screen cover with a stack of step views | |
+| Onboarding (`/onboarding?step=`) | A `.fullScreenCover` holding a `NavigationStack` of step views | `features/onboarding/steps.ts` is the step order, resume rule and captions; port it. Starter suggestions are `features/categories/starters.ts`. |
 | Landing, Sign in, Pricing, Privacy, Terms | Sign in becomes Sign in with Apple plus Google; Landing and Pricing stay on the web. | |
 
 ## What only the native app can do

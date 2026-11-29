@@ -1,11 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CircleAlert, CloudOff } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Navigate } from 'react-router'
+import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { api, ProblemError } from '../../api/client'
 import type { Cycle, Me } from '../../api/types'
-import { addDays, formatDate, todayIn } from '../../format/dates'
-import { parseMoney } from '../../format/money'
+import { addDays, formatDate, formatRange, todayIn } from '../../format/dates'
+import { formatMoney, parseMoney } from '../../format/money'
 import { useCachedQuery } from '../../offline/useCachedQuery'
 import { Screen } from '../../shell/Screen'
 import { useOnline } from '../../shell/useOnline'
@@ -13,12 +13,14 @@ import { useAppNavigate } from '../../navigation/useAppNavigate'
 import { Button } from '../../ui/Button'
 import { EmptyState } from '../../ui/EmptyState'
 import { Field } from '../../ui/Field'
+import { ListGroup, ListRow } from '../../ui/ListGroup'
 import { Skeleton } from '../../ui/Skeleton'
 import { useSession } from '../auth/useSession'
 import { CategoryList } from '../categories/Categories'
 import { useCycle } from '../cycles/useCycle'
 import styles from './Onboarding.module.css'
 import { TimeZoneField } from './TimeZoneField'
+import { historyFor, resolveStep, stepCaption, type OnboardingStep } from './steps'
 import { detectTimeZone } from './timeZones'
 
 // /onboarding: stories "Onboarding 1 to 5". The first cycle is a Draft until it is confirmed, and takes no transactions
@@ -34,7 +36,7 @@ export function Onboarding() {
 
   if (cycles.isError) {
     return (
-      <Screen title="Set up your budget">
+      <Screen title="Set up your budget" back>
         <EmptyState icon={CloudOff} action={<Button onClick={() => cycles.refetch()}>Try again</Button>}>
           Setting up needs a connection.
         </EmptyState>
@@ -44,7 +46,7 @@ export function Onboarding() {
 
   if (!cycles.data) {
     return (
-      <Screen title="Set up your budget">
+      <Screen title="Set up your budget" back>
         <Skeleton height="14rem" />
       </Screen>
     )
@@ -55,24 +57,50 @@ export function Onboarding() {
     return <Navigate to="/" replace />
   }
 
-  // Only before the first cycle exists: anyone with a draft is past this, or signed up before it was asked. The demo's
-  // profile is shared and read-only (demo.profile.readonly). The step is not remembered across a reload; asking again
-  // before there is a cycle costs one tap, and remembering it would need a server flag.
-  if (cycles.data.length === 0 && !me.isDemo && !profileSaved) {
-    return (
-      <Screen title="Set up your budget">
-        <AboutYou onSaved={() => setProfileSaved(true)} />
-      </Screen>
-    )
-  }
-
+  // "About you" is only asked before the first cycle exists: anyone with a draft is past it, or signed up before it was
+  // asked. The demo's profile is shared and read-only (demo.profile.readonly). Whether it was answered is not remembered
+  // across a reload; asking again before there is a cycle costs one tap, and remembering it would need a server flag.
   const draft = cycles.data.find((cycle) => cycle.status === 'Draft')
+  const progress = { needsProfile: cycles.data.length === 0 && !me.isDemo, profileSaved, hasDraft: draft !== undefined }
+  return <Steps progress={progress} draft={draft} onProfileSaved={() => setProfileSaved(true)} />
+}
+
+// MASTER 9, Onboarding: one step per screen, each its own history entry, so Back (and the edge swipe) goes to the step
+// before. The tab bar is hidden for the whole flow (navigation/routes.ts showsTabBar).
+function Steps({ progress, draft, onProfileSaved }: { progress: Parameters<typeof resolveStep>[1]; draft?: Cycle; onProfileSaved: () => void }) {
+  const { me } = useSession()
+  const [params] = useSearchParams()
+  const replaceWith = useNavigate()
+  const navigate = useAppNavigate()
+  const asked = params.get('step')
+  const step = resolveStep(asked, progress)
+  const next = (to: OnboardingStep) => navigate(`/onboarding?step=${to}`)
+
+  // A visit that names no step lands on the first unfinished one, with the numbered steps before it laid down behind it.
+  // A named step that is not open yet is left in the address: the draft it needs can be a moment behind the push.
+  useEffect(() => {
+    if (asked !== null) return
+    const [first, ...rest] = historyFor(step)
+    void replaceWith(`/onboarding?step=${first}`, { replace: true })
+    for (const later of rest) void replaceWith(`/onboarding?step=${later}`)
+  }, [asked, step, replaceWith])
+
   return (
-    <Screen title="Set up your budget">
-      {/* Remounts when the draft first appears, so the form starts from what the server saved, and when the saved zone
-          changes (AboutYou's answer reaches the session a moment after it is saved), so "today" is the new zone's. */}
-      <Start key={`${draft?.id ?? 'new'}:${me.timeZone}`} draft={draft} />
-      {draft && <Finish draft={draft} />}
+    <Screen title="Set up your budget" back>
+      <p className={styles.caption}>{stepCaption(step)}</p>
+      {step === 'about' && (
+        <AboutYou
+          onSaved={() => {
+            onProfileSaved()
+            next('start')
+          }}
+        />
+      )}
+      {/* Remounts when the saved zone changes (AboutYou's answer reaches the session a moment after it is saved), so
+          "today" is the new zone's. */}
+      {step === 'start' && <Start key={me.timeZone} draft={draft} onDone={() => next('categories')} />}
+      {step === 'categories' && draft && <Categories draft={draft} onDone={() => next('confirm')} />}
+      {step === 'confirm' && draft && <Finish draft={draft} />}
     </Screen>
   )
 }
@@ -168,7 +196,7 @@ function AboutYou({ onSaved }: { onSaved: () => void }) {
 
 type Errors = { startDate?: string; openingBalance?: string }
 
-function Start({ draft }: { draft?: Cycle }) {
+function Start({ draft, onDone }: { draft?: Cycle; onDone: () => void }) {
   const { me } = useSession()
   const client = useQueryClient()
   const online = useOnline()
@@ -185,7 +213,11 @@ function Start({ draft }: { draft?: Cycle }) {
 
   const save = useMutation({
     mutationFn: (body: { startDate?: string; openingBalance?: number }) => (draft ? api.patch(`/api/cycles/${draft.id}`, body) : api.post('/api/cycles', body)),
-    onSuccess: () => client.invalidateQueries({ queryKey: ['cycles'] }),
+    // The next step needs the draft, so the list is read again before moving on.
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ['cycles'] })
+      onDone()
+    },
     onError: (error: Error) => setProblem(error.message),
   })
 
@@ -215,6 +247,8 @@ function Start({ draft }: { draft?: Cycle }) {
       : { startDate, openingBalance: amount }
     if (Object.keys(body).length > 0) {
       save.mutate(body)
+    } else {
+      onDone()
     }
   }
 
@@ -228,7 +262,7 @@ function Start({ draft }: { draft?: Cycle }) {
 
   return (
     <form className={styles.section} onSubmit={submit} noValidate>
-      <h2 className={styles.heading}>1. When it starts and what you have</h2>
+      <h2 className={styles.heading}>When it starts and what you have</h2>
 
       {(failed.length > 1 || problem) && (
         <div ref={summary} role="alert" tabIndex={-1} className={styles.summary}>
@@ -275,20 +309,42 @@ function Start({ draft }: { draft?: Cycle }) {
         onChange={(event) => setOpeningBalance(event.target.value)}
       />
 
-      <Button type="submit" variant={draft ? 'secondary' : 'primary'} pending={save.isPending} disabled={!online}>
-        {draft ? 'Save changes' : 'Continue'}
+      <Button type="submit" fullWidth pending={save.isPending} disabled={!online}>
+        Continue
       </Button>
       {!online && <p className={styles.reason}>Setting up needs a connection.</p>}
     </form>
   )
 }
 
+function Categories({ draft, onDone }: { draft: Cycle; onDone: () => void }) {
+  const online = useOnline()
+  const cycle = useCycle(draft.id)
+  const none = cycle.data?.rollup.categories.length === 0
+
+  return (
+    <section className={styles.section}>
+      <h2 className={styles.heading}>Categories and budgets</h2>
+      <p className={styles.lead}>A spending category has a limit. An income category has the amount you expect.</p>
+      <CategoryList cycleId={draft.id} online={online} starters />
+      <Button fullWidth disabled={!cycle.data || none} onClick={onDone}>
+        Continue
+      </Button>
+      {none && <p className={styles.reason}>Add at least one category first.</p>}
+    </section>
+  )
+}
+
 function Finish({ draft }: { draft: Cycle }) {
+  const { me } = useSession()
   const client = useQueryClient()
   const navigate = useAppNavigate()
   const online = useOnline()
   const cycle = useCycle(draft.id)
   const [problem, setProblem] = useState<string>()
+  const today = todayIn(me.timeZone)
+  const categories = cycle.data?.rollup.categories ?? []
+  const total = (type: 'Debit' | 'Credit') => categories.filter((row) => row.type === type).reduce((sum, row) => sum + row.budgeted, 0)
 
   const confirm = useMutation({
     mutationFn: () => api.post(`/api/cycles/${draft.id}/confirm`),
@@ -304,7 +360,7 @@ function Finish({ draft }: { draft: Cycle }) {
   // opening balance are set"), and the reason is shown rather than the button just being dead.
   const blocked = !cycle.data
     ? 'Loading your categories.'
-    : cycle.data.rollup.categories.length === 0
+    : categories.length === 0
       ? 'Add at least one category first.'
       : draft.openingBalance === null
         ? 'Enter your opening balance first.'
@@ -313,27 +369,27 @@ function Finish({ draft }: { draft: Cycle }) {
           : null
 
   return (
-    <>
-      <section className={styles.section}>
-        <h2 className={styles.heading}>2. Categories and budgets</h2>
-        <p className={styles.lead}>A spending category has a limit. An income category has the amount you expect.</p>
-        <CategoryList cycleId={draft.id} online={online} />
-      </section>
-
-      <section className={styles.section}>
-        <h2 className={styles.heading}>3. Confirm</h2>
-        <p className={styles.lead}>You can record transactions once the budget is confirmed. Categories and budgets can still be changed afterwards.</p>
-        {problem && (
-          <p role="alert" className={styles.summary}>
-            <CircleAlert aria-hidden="true" className={styles.summaryIcon} />
-            {problem}
-          </p>
-        )}
-        <Button fullWidth pending={confirm.isPending} disabled={blocked !== null} onClick={() => confirm.mutate()}>
-          Confirm budget
-        </Button>
-        {blocked && <p className={styles.reason}>{blocked}</p>}
-      </section>
-    </>
+    <section className={styles.section}>
+      <h2 className={styles.heading}>Confirm your budget</h2>
+      <p className={styles.lead}>You can record transactions once the budget is confirmed. Categories and budgets can still be changed afterwards.</p>
+      {/* What is about to be confirmed, read back in one place before the one button. */}
+      <ListGroup title="Your first cycle">
+        <ListRow label="Dates" value={formatRange(draft.startDate, draft.endDate, today)} />
+        {draft.openingBalance !== null && <ListRow label="Opening balance" value={<span className="num">{formatMoney(draft.openingBalance, me.currency)}</span>} />}
+        <ListRow label="Categories" value={<span className="num">{categories.length}</span>} />
+        <ListRow label="Spending budget" value={<span className="num">{formatMoney(total('Debit'), me.currency)}</span>} />
+        {total('Credit') > 0 && <ListRow label="Expected income" value={<span className="num">{formatMoney(total('Credit'), me.currency)}</span>} />}
+      </ListGroup>
+      {problem && (
+        <p role="alert" className={styles.summary}>
+          <CircleAlert aria-hidden="true" className={styles.summaryIcon} />
+          {problem}
+        </p>
+      )}
+      <Button fullWidth pending={confirm.isPending} disabled={blocked !== null} onClick={() => confirm.mutate()}>
+        Confirm budget
+      </Button>
+      {blocked && <p className={styles.reason}>{blocked}</p>}
+    </section>
   )
 }

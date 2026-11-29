@@ -37,23 +37,25 @@ type Props = {
   rows: CategoryRollup[]
   // Absent when adding.
   editing?: CategoryRollup
+  // Adding from a suggestion (onboarding's starter chips): the name, type and icon filled in, the budget left to the user.
+  preset?: { name: string; type: CategoryType; icon: string }
   onClose: () => void
 }
 
 // Editing works offline through the outbox and is last-write-wins per field. Adding and removing go straight to the
 // API: a new category has no server id for queued transactions to point at, and "only if it has no transactions"
 // cannot be checked against a queue the server has not seen (design section 7).
-export function CategorySheet({ cycleId, rows, editing, onClose: onClosed }: Props) {
+export function CategorySheet({ cycleId, rows, editing, preset, onClose: onClosed }: Props) {
   const { closing, close: onClose } = useExit(onClosed)
   const client = useQueryClient()
   const toast = useToast()
   const nameField = useRef<HTMLInputElement>(null)
   const budgetField = useRef<HTMLInputElement>(null)
 
-  const [type, setType] = useState<CategoryType>(editing?.type ?? 'Debit')
-  const [name, setName] = useState(editing?.name ?? '')
+  const [type, setType] = useState<CategoryType>(editing?.type ?? preset?.type ?? 'Debit')
+  const [name, setName] = useState(editing?.name ?? preset?.name ?? '')
   const [budget, setBudget] = useState(editing ? editing.budgeted.toFixed(2) : '')
-  const [icon, setIcon] = useState(editing?.icon ?? 'tag')
+  const [icon, setIcon] = useState(editing?.icon ?? preset?.icon ?? 'tag')
   const [spent, setSpent] = useState<'spread' | 'once'>(editing?.spreadEvenly === false ? 'once' : 'spread')
   // Whether the person touched "How is it spent?". An answer that leaves spreadEvenly out must not be read as
   // "it is a spread cost", which would turn a bill into one the moment anything else on the sheet was saved.

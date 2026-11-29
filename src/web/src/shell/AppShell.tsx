@@ -4,7 +4,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { AddTransactionSheet } from '../features/transactions/AddTransactionSheet'
 import { ClosingBalancePrompt } from '../features/transactions/ClosingBalancePrompt'
 import { prefersReducedMotion } from '../motion/motion'
-import { placeOf, tabTapAction, type Tab } from '../navigation/routes'
+import { placeOf, showsTabBar, tabTapAction, type Tab } from '../navigation/routes'
 import { navigateWithTransition } from '../navigation/transition'
 import { countWaiting, useOutbox } from '../offline/useOutbox'
 import { BrandMark } from '../ui/BrandMark'
@@ -52,35 +52,38 @@ export function AppShell() {
       {/* The strip a swipe back starts from, over the screen's leading edge. Decorative: the back button is the named way. */}
       {swipeBack && <div aria-hidden="true" className={styles.edge} {...edge} />}
 
-      <nav aria-label="Main" className={styles.tabBar}>
-        {/* NavLink sets aria-current="page" on the active tab. */}
-        <NavLink to="/" end className={tabClass} onClick={tapTab('home', '/')}>
-          {/* The app mark stands in for a house: Home is the app's front page. */}
-          <span className={styles.mark}>
-            <BrandMark />
-          </span>
-          Home
-        </NavLink>
-        <NavLink to="/activity" className={tabClass} onClick={tapTab('activity', '/activity')}>
-          <ReceiptText aria-hidden="true" />
-          Activity
-        </NavLink>
-        {/* Not a route: adding happens over whatever screen you are on. The one tab without a caption: the raised
-            circle is the label, and the accessible name says what it does. */}
-        <div className={styles.addCell}>
-          <button type="button" className={styles.add} aria-label="Add transaction" onClick={() => setAdding(true)}>
-            <Plus aria-hidden="true" />
-          </button>
-        </div>
-        <NavLink to="/cycles" className={tabClass} onClick={tapTab('cycles', '/cycles')}>
-          <CalendarRange aria-hidden="true" />
-          Cycles
-        </NavLink>
-        <NavLink to="/settings" className={tabClass} onClick={tapTab('settings', '/settings')}>
-          <Settings aria-hidden="true" />
-          Settings
-        </NavLink>
-      </nav>
+      {/* Hidden in a focused flow (onboarding), as a full-screen cover hides it natively. */}
+      {showsTabBar(location.pathname) && (
+        <nav aria-label="Main" className={styles.tabBar}>
+          {/* NavLink sets aria-current="page" on the active tab. */}
+          <NavLink to="/" end className={tabClass} onClick={tapTab('home', '/')}>
+            {/* The app mark stands in for a house: Home is the app's front page. */}
+            <span className={styles.mark}>
+              <BrandMark />
+            </span>
+            Home
+          </NavLink>
+          <NavLink to="/activity" className={tabClass} onClick={tapTab('activity', '/activity')}>
+            <ReceiptText aria-hidden="true" />
+            Activity
+          </NavLink>
+          {/* Not a route: adding happens over whatever screen you are on. The one tab without a caption: the raised
+              circle is the label, and the accessible name says what it does. */}
+          <div className={styles.addCell}>
+            <button type="button" className={styles.add} aria-label="Add transaction" onClick={() => setAdding(true)}>
+              <Plus aria-hidden="true" />
+            </button>
+          </div>
+          <NavLink to="/cycles" className={tabClass} onClick={tapTab('cycles', '/cycles')}>
+            <CalendarRange aria-hidden="true" />
+            Cycles
+          </NavLink>
+          <NavLink to="/settings" className={tabClass} onClick={tapTab('settings', '/settings')}>
+            <Settings aria-hidden="true" />
+            Settings
+          </NavLink>
+        </nav>
+      )}
 
       <AddTransactionSheet open={adding} onClose={() => setAdding(false)} />
       <ClosingBalancePrompt />

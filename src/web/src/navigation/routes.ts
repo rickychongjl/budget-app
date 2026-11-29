@@ -27,6 +27,11 @@ export function placeOf(pathname: string, search = ''): Place {
   return { tab: 'home', depth: 0 }
 }
 
+// A focused flow covers the tab bar, as a full-screen cover does natively: onboarding has one way forward and Back.
+export function showsTabBar(pathname: string) {
+  return pathname.split('/').filter(Boolean)[0] !== 'onboarding'
+}
+
 // A tab button tapped while its own tab is showing. At the root it scrolls to the top; deeper, it pops to the root
 // (both are UITabBarController's behaviour).
 export function tabTapAction(current: Place, tapped: Tab): 'scroll-top' | 'pop-to-root' | 'switch' {

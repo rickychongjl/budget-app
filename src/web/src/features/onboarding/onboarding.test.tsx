@@ -245,7 +245,7 @@ describe('first run: your name and time zone, before the first cycle', () => {
     const state = backend({ cycles: [DRAFT] })
     await renderOnboarding()
 
-    expect(await screen.findByLabelText('Start date')).toHaveValue('2026-09-20')
+    expect(await screen.findByRole('heading', { level: 2, name: 'Categories and budgets' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Time zone')).not.toBeInTheDocument()
     expect(state.profile).toBeNull()
   })
@@ -315,46 +315,75 @@ describe('step 1: when it starts and what you have', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
 
     await waitFor(() => expect(state.created).toEqual({ startDate: '2026-09-20', openingBalance: 3000 }))
+    // One step per screen: the categories replace the dates, and Back returns to them.
+    expect(await screen.findByText('Step 2 of 3')).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: 'Add category' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Start date')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(await screen.findByLabelText('Opening balance')).toHaveValue('3000.00')
   })
 })
 
 describe('coming back to a draft', () => {
-  test('picks up where it was left: values filled in, categories listed', async () => {
+  test('picks up where it was left: on the categories, with the dates one step back', async () => {
     backend({ cycles: [DRAFT], categories: [FOOD] })
     await renderOnboarding()
 
+    expect(await screen.findByText('Step 2 of 3')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 3, name: 'Groceries' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
     expect(await screen.findByLabelText('Start date')).toHaveValue('2026-09-20')
     expect(screen.getByLabelText('Opening balance')).toHaveValue('3000.00')
-    expect(await screen.findByRole('heading', { level: 3, name: 'Groceries' })).toBeInTheDocument()
   })
 
   test('changing the date or balance updates the draft rather than making another', async () => {
     const state = backend({ cycles: [DRAFT] })
     await renderOnboarding()
+    await screen.findByText('Step 2 of 3')
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
     const balance = await screen.findByLabelText('Opening balance')
 
     await userEvent.clear(balance)
     await userEvent.type(balance, '3500')
-    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
 
     await waitFor(() => expect(state.patched).toEqual({ openingBalance: 3500 }))
     expect(state.created).toBeNull()
+    expect(await screen.findByText('Step 2 of 3')).toBeInTheDocument()
   })
 
-  test('cannot be confirmed without a category, and says why', async () => {
+  test('cannot go on without a category, and says why', async () => {
     backend({ cycles: [DRAFT] })
     await renderOnboarding()
 
     expect(await screen.findByText('Add at least one category first.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Confirm budget' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
   })
 
-  test('Confirm finishes onboarding and goes Home', async () => {
+  test('suggestions open the sheet filled in, all but the budget', async () => {
+    backend({ cycles: [DRAFT], categories: [FOOD] })
+    await renderOnboarding()
+
+    // The cycle already has Groceries, so it is not suggested again.
+    await screen.findByRole('heading', { level: 3, name: 'Groceries' })
+    expect(screen.queryByRole('button', { name: 'Add Groceries' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Add Rent' }))
+
+    const sheet = within(await screen.findByRole('dialog', { name: 'Add category' }))
+    expect(sheet.getByLabelText('Name')).toHaveValue('Rent')
+    expect(sheet.getByLabelText(/Budget/)).toHaveValue('')
+  })
+
+  test('Confirm reads the cycle back, finishes onboarding and goes Home', async () => {
     const state = backend({ cycles: [DRAFT], categories: [FOOD] })
     await renderOnboarding()
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Confirm budget' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    expect(await screen.findByText('Step 3 of 3')).toBeInTheDocument()
+    const summary = within(screen.getByRole('region', { name: 'Your first cycle' }))
+    expect(summary.getByText('20 Sep to 19 Oct')).toBeInTheDocument()
+    expect(summary.getByText('$700.00')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm budget' }))
 
     expect(await screen.findByText('Home screen')).toBeInTheDocument()
     expect(state.confirmed).toBe(true)
