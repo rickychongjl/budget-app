@@ -8,6 +8,13 @@
   font: var(--text-heading);
 }
 
+/* "Step 2 of 3", above the step's heading: how far along, without a progress bar to read. */
+.caption {
+  margin-bottom: calc(-1 * var(--space-2));
+  font: var(--text-caption);
+  color: var(--color-text-muted);
+}
+
 .lead,
 .reason {
   font: var(--text-label);

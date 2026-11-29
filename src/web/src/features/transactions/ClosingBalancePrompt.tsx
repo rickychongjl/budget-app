@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router'
 import { onOutbox } from '../../offline/outbox'
+import { useAppNavigate } from '../../navigation/useAppNavigate'
 import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
 
@@ -10,7 +10,7 @@ import { Dialog } from '../../ui/Dialog'
 // when the change syncs, which for an offline change is when the connection comes back.
 // Mounted once, inside the router.
 export function ClosingBalancePrompt() {
-  const navigate = useNavigate()
+  const navigate = useAppNavigate()
   const [cycleId, setCycleId] = useState<string | null>(null)
 
   useEffect(
@@ -40,7 +40,7 @@ export function ClosingBalancePrompt() {
           </Button>
           <Button
             onClick={() => {
-              void navigate(`/cycles/${cycleId}`)
+              navigate(`/cycles/${cycleId}`)
               setCycleId(null)
             }}
           >

@@ -1,4 +1,5 @@
-import { ArrowDown, ArrowUp, CloudOff, GripVertical, Plus, Shapes } from 'lucide-react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { ArrowDown, ArrowUp, CircleAlert, CircleMinus, CloudOff, GripVertical, Plus, Shapes, Star } from 'lucide-react'
 import { useState } from 'react'
 import { api } from '../../api/client'
 import type { CategoryRollup, CategoryType, Cycle } from '../../api/types'
@@ -10,16 +11,20 @@ import { Screen } from '../../shell/Screen'
 import { useOnline } from '../../shell/useOnline'
 import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
+import { Dialog } from '../../ui/Dialog'
 import { categoryIcon } from '../../ui/categoryIcons'
 import { EmptyState } from '../../ui/EmptyState'
 import { IconChip } from '../../ui/IconChip'
 import { Skeleton } from '../../ui/Skeleton'
+import { useToast } from '../../ui/useToast'
 import { useSession } from '../auth/useSession'
 import { useCycle } from '../cycles/useCycle'
 import { categoriesLeft, limitsOf } from '../plans/plan'
 import { PremiumNote } from '../plans/PremiumNote'
 import styles from './Categories.module.css'
 import { CategorySheet } from './CategorySheet'
+import { readFavourites, toggleFavourite } from './favourites'
+import { startersFor, type Starter } from './starters'
 
 // /settings/categories. Categories and budgets are a snapshot of one cycle (story "Settings 7"), so the screen is always
 // about one cycle: the current one, or an upcoming one. A past cycle's are read-only and are not offered.
@@ -81,20 +86,58 @@ export function Categories() {
   )
 }
 
+// The top bar's one action is Edit / Done, as on any iOS list (MASTER 9, Categories).
 function CycleCategories({ cycleId, online, picker }: { cycleId: string; online: boolean; picker: React.ReactNode }) {
+  const [mode, setMode] = useState<ListMode>('view')
   return (
-    <Screen title="Categories" back>
+    <Screen title="Categories" back action={<EditToggle mode={mode} onChange={setMode} />}>
       {picker}
-      <CategoryList cycleId={cycleId} online={online} />
+      <CategoryList cycleId={cycleId} online={online} mode={mode} />
     </Screen>
   )
 }
 
+export type ListMode = 'view' | 'edit'
+
+export function EditToggle({ mode, onChange }: { mode: ListMode; onChange: (mode: ListMode) => void }) {
+  return (
+    <Button variant="ghost" aria-pressed={mode === 'edit'} onClick={() => onChange(mode === 'edit' ? 'view' : 'edit')}>
+      {mode === 'edit' ? 'Done' : 'Edit'}
+    </Button>
+  )
+}
+
 // One cycle's categories: edit, reorder, add, remove. Onboarding uses it too, against the draft cycle.
-export function CategoryList({ cycleId, online }: { cycleId: string; online: boolean }) {
+// Two modes, as an iOS list has (UITableView editing, SwiftUI EditButton): View is a clean list where a row opens its
+// sheet and the star pins it; Edit adds remove, the move buttons and the drag handle. Without a `mode` from the
+// screen's top bar, the list shows its own Edit / Done.
+export function CategoryList({ cycleId, online, mode: given, starters = false }: { cycleId: string; online: boolean; mode?: ListMode; starters?: boolean }) {
   const { me } = useSession()
   const cycle = useCycle(cycleId)
   const [editing, setEditing] = useState<CategoryRollup | 'new' | null>(null)
+  const [preset, setPreset] = useState<Starter>()
+  const [own, setOwn] = useState<ListMode>('view')
+  const mode = given ?? own
+  // Per device, so pinning needs no connection and queues nothing (MASTER 9, Add-transaction sheet).
+  const [favourites, setFavourites] = useState(readFavourites)
+  const client = useQueryClient()
+  const toast = useToast()
+  const [removing, setRemoving] = useState<CategoryRollup | null>(null)
+  const [problem, setProblem] = useState<string>()
+  // Straight to the API: "only if it has no transactions" is the server's call (design section 7).
+  const remove = useMutation({
+    mutationFn: (row: CategoryRollup) => api.delete(`/api/cycles/${cycleId}/categories/${row.categoryId}`),
+    onSuccess: async () => {
+      setRemoving(null)
+      navigator.vibrate?.(10)
+      toast.show({ message: 'Removed from this cycle' })
+      await client.invalidateQueries({ queryKey: ['cycles'] })
+    },
+    onError: (error: Error) => {
+      setRemoving(null)
+      setProblem(error.message)
+    },
+  })
   const rows = cycle.data?.rollup.categories ?? []
   // The Free plan's limit is per cycle; the server refuses the next one (plan.limit.categories), this only says so first.
   // A cycle already over it (a downgraded user) keeps every row, and editing and removing them still work.
@@ -159,6 +202,17 @@ export function CategoryList({ cycleId, online }: { cycleId: string; online: boo
 
   return (
     <>
+      {given === undefined && cycle.data && rows.length > 0 && (
+        <div className={styles.toolbar}>
+          <EditToggle mode={own} onChange={setOwn} />
+        </div>
+      )}
+      {problem && (
+        <p role="alert" className={styles.problem}>
+          <CircleAlert aria-hidden="true" className={styles.problemIcon} />
+          {problem}
+        </p>
+      )}
       {cycle.isError && (
         <EmptyState icon={CloudOff} action={<Button onClick={() => cycle.refetch()}>Try again</Button>}>
           Couldn't load this cycle's categories.
@@ -179,8 +233,14 @@ export function CategoryList({ cycleId, online }: { cycleId: string; online: boo
               <ul className={styles.list}>
                 {ofType.map((row, index) => (
                   <li key={row.categoryId} className={`${styles.row} ${drag?.id === row.categoryId ? styles.dragging : ''}`}>
+                    {mode === 'edit' && (
+                      <button type="button" className={styles.remove} aria-label={`Remove ${row.name}`} disabled={!online} onClick={() => setRemoving(row)}>
+                        <CircleMinus aria-hidden="true" />
+                      </button>
+                    )}
                     <div className={styles.main}>
-                      <IconChip icon={categoryIcon(row.icon)} colour={row.colour} />
+                      {/* In Edit mode the chip gives its room to the name: remove, move and drag already fill the row. */}
+                      {mode === 'view' && <IconChip icon={categoryIcon(row.icon)} colour={row.colour} />}
                       <div className={styles.text}>
                         <h3 className={styles.name}>{row.name}</h3>
                         <span className={`${styles.budget} num`}>{formatMoney(row.budgeted, me.currency)}</span>
@@ -188,25 +248,40 @@ export function CategoryList({ cycleId, online }: { cycleId: string; online: boo
                       {/* Covers the chip and the text, so the whole left of the row opens the editor. */}
                       <button type="button" className={styles.edit} aria-label={`Edit ${row.name}`} onClick={() => setEditing(row)} />
                     </div>
-                    {/* The buttons are the drag's alternative (MASTER section 9), and the keyboard's and screen reader's way. */}
-                    <button type="button" className={styles.move} aria-label={`Move ${row.name} up`} disabled={index === 0} onClick={() => void move(row, -1)}>
-                      <ArrowUp aria-hidden="true" />
-                    </button>
-                    <button type="button" className={styles.move} aria-label={`Move ${row.name} down`} disabled={index === ofType.length - 1} onClick={() => void move(row, 1)}>
-                      <ArrowDown aria-hidden="true" />
-                    </button>
-                    {/* Only the handle drags, so a drag never fights the page's scrolling. Hidden from assistive tech: the buttons say the same. */}
-                    <span
-                      className={styles.handle}
-                      aria-hidden="true"
-                      data-testid={`drag ${row.name}`}
-                      onPointerDown={(event) => startDrag(event, row)}
-                      onPointerMove={dragTo}
-                      onPointerUp={() => void drop()}
-                      onPointerCancel={() => void drop()}
-                    >
-                      <GripVertical />
-                    </span>
+                    {mode === 'view' ? (
+                      // A toggle: the name stays, the pressed state changes, and the star fills gold (MASTER 8).
+                      <button
+                        type="button"
+                        className={styles.star}
+                        aria-label={`Favourite ${row.name}`}
+                        aria-pressed={favourites.includes(row.categoryId)}
+                        onClick={() => setFavourites(toggleFavourite(row.categoryId))}
+                      >
+                        <Star aria-hidden="true" />
+                      </button>
+                    ) : (
+                      <>
+                        {/* The buttons are the drag's alternative (MASTER section 9), and the keyboard's and screen reader's way. */}
+                        <button type="button" className={styles.move} aria-label={`Move ${row.name} up`} disabled={index === 0} onClick={() => void move(row, -1)}>
+                          <ArrowUp aria-hidden="true" />
+                        </button>
+                        <button type="button" className={styles.move} aria-label={`Move ${row.name} down`} disabled={index === ofType.length - 1} onClick={() => void move(row, 1)}>
+                          <ArrowDown aria-hidden="true" />
+                        </button>
+                        {/* Only the handle drags, so a drag never fights the page's scrolling. Hidden from assistive tech: the buttons say the same. */}
+                        <span
+                          className={styles.handle}
+                          aria-hidden="true"
+                          data-testid={`drag ${row.name}`}
+                          onPointerDown={(event) => startDrag(event, row)}
+                          onPointerMove={dragTo}
+                          onPointerUp={() => void drop()}
+                          onPointerCancel={() => void drop()}
+                        >
+                          <GripVertical />
+                        </span>
+                      </>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -215,6 +290,34 @@ export function CategoryList({ cycleId, online }: { cycleId: string; online: boo
         )
       })}
 
+      {/* Onboarding: the usual categories as one-tap suggestions, each opening the sheet filled in but for the budget. */}
+      {starters && cycle.data && !full && startersFor(rows.map((row) => row.name)).length > 0 && (
+        <div className={styles.starters}>
+          <p className={styles.reason}>Suggestions</p>
+          <div className={styles.starterChips}>
+            {startersFor(rows.map((row) => row.name)).map((starter) => {
+              const Icon = categoryIcon(starter.icon)
+              return (
+                <button
+                  key={starter.name}
+                  type="button"
+                  className={styles.starter}
+                  disabled={!online}
+                  aria-label={`Add ${starter.name}`}
+                  onClick={() => {
+                    setPreset(starter)
+                    setEditing('new')
+                  }}
+                >
+                  <Icon aria-hidden="true" className={styles.starterIcon} />
+                  {starter.name}
+                  <Plus aria-hidden="true" className={styles.starterPlus} />
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
       {cycle.data && (
         <Button variant="secondary" icon={Plus} disabled={!online || full} onClick={() => setEditing('new')}>
           Add category
@@ -234,7 +337,36 @@ export function CategoryList({ cycleId, online }: { cycleId: string; online: boo
       {/* Said plainly, not hidden and not left to fail on tap (design section 7). */}
       {!online && <p className={styles.reason}>Adding or removing a category needs a connection.</p>}
 
-      {editing && <CategorySheet cycleId={cycleId} rows={rows} editing={editing === 'new' ? undefined : editing} online={online} onClose={() => setEditing(null)} />}
+      <Dialog
+        open={removing !== null}
+        title={`Remove ${removing?.name ?? ''}?`}
+        onClose={() => setRemoving(null)}
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => setRemoving(null)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" pending={remove.isPending} onClick={() => removing && remove.mutate(removing)}>
+              Remove
+            </Button>
+          </>
+        }
+      >
+        It is removed from this cycle only. A category with transactions in this cycle cannot be removed.
+      </Dialog>
+
+      {editing && (
+        <CategorySheet
+          cycleId={cycleId}
+          rows={rows}
+          editing={editing === 'new' ? undefined : editing}
+          preset={editing === 'new' ? preset : undefined}
+          onClose={() => {
+            setEditing(null)
+            setPreset(undefined)
+          }}
+        />
+      )}
     </>
   )
 }

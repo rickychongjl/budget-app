@@ -153,3 +153,123 @@
   color: var(--color-text);
   cursor: grabbing;
 }
+
+/* Edit / Done when the list has no top bar of its own to put it in (onboarding). */
+.toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: calc(-1 * var(--space-4));
+}
+
+.problem {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-negative-soft);
+  color: var(--color-negative);
+  font: var(--text-label);
+}
+
+.problemIcon {
+  flex: none;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+
+/* Edit mode's remove: destructive, so negative, and it opens a confirmation rather than removing on the spot. */
+.remove,
+.star {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--target-min);
+  height: var(--target-min);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  transition: background var(--dur-press);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.remove {
+  margin-left: calc(-1 * var(--space-2));
+  color: var(--color-negative);
+}
+
+.remove:disabled {
+  opacity: 0.4;
+}
+
+.remove:active:not(:disabled),
+.star:active {
+  background: var(--color-surface-2);
+}
+
+.remove svg,
+.star svg {
+  width: var(--icon-md);
+  height: var(--icon-md);
+}
+
+/* Off: a muted outline. On: filled ochre, the one filled icon in the app (MASTER 8), as iOS's star.fill. */
+.star {
+  color: var(--color-text-muted);
+}
+
+.star[aria-pressed='true'] {
+  color: var(--cat-ochre);
+}
+
+.star[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+
+/* Onboarding's suggestions: pills that add a usual category in one tap (the sheet opens filled in). */
+.starters {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.starterChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.starter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-min);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font: var(--text-label);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.starter:active:not(:disabled) {
+  background: var(--color-border);
+}
+
+.starter:disabled {
+  opacity: 0.4;
+}
+
+.starter:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.starterIcon,
+.starterPlus {
+  flex: none;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  color: var(--color-text-muted);
+}

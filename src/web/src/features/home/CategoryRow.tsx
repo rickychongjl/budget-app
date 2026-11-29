@@ -1,10 +1,11 @@
 import { Check, CircleAlert, Gauge, TrendingUp, TriangleAlert } from 'lucide-react'
-import { Link } from 'react-router'
 import type { CategoryRollup } from '../../api/types'
 import { formatMoney } from '../../format/money'
+import { PushLink } from '../../navigation/PushLink'
 import { categoryIcon } from '../../ui/categoryIcons'
 import { IconChip } from '../../ui/IconChip'
 import { ProgressBar } from '../../ui/ProgressBar'
+import { isFresh, useLastSaved } from '../transactions/lastSaved'
 import styles from './CategoryRow.module.css'
 import { categoryStatus } from './categoryStatus'
 
@@ -25,11 +26,14 @@ export function CategoryRow({ row, currency, to, today }: Props) {
   const StatusIcon = status.icon && STATUS_ICONS[status.icon]
   const actual = formatMoney(row.actual, currency)
   const budgeted = formatMoney(row.budgeted, currency)
+  // Where the money just went: tinted for a moment while its bar eases to the new length.
+  const saved = useLastSaved()
+  const landed = isFresh(saved, row.categoryId)
 
   return (
     <li>
       {/* The whole row is the link. No chevron (MASTER 9): every category row is tappable, so it would say nothing. */}
-      <Link to={to} className={styles.row}>
+      <PushLink key={landed ? saved?.at : undefined} to={to} className={`${styles.row} ${landed ? styles.landed : ''}`}>
       <IconChip icon={categoryIcon(row.icon)} colour={row.colour} />
       <div className={styles.body}>
         <div className={styles.top}>
@@ -50,7 +54,7 @@ export function CategoryRow({ row, currency, to, today }: Props) {
           {status.word}
         </p>
       </div>
-      </Link>
+      </PushLink>
     </li>
   )
 }

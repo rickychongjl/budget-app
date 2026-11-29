@@ -261,6 +261,7 @@ describe('editing a category works offline', () => {
 describe('reordering is by button or drag, and works offline', () => {
   test('moving a row renumbers the whole cycle to its new order', async () => {
     await renderScreen({ online: false })
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
 
     await userEvent.click(screen.getByRole('button', { name: 'Move Groceries up' }))
 
@@ -276,6 +277,7 @@ describe('reordering is by button or drag, and works offline', () => {
       const top = [...(this.parentElement?.children ?? [])].indexOf(this) * 50
       return { top, height: 50, bottom: top + 50, left: 0, right: 0, width: 0, x: 0, y: top, toJSON: () => ({}) }
     })
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
     const handle = screen.getByTestId('drag Fun')
 
     fireEvent.pointerDown(handle, { pointerId: 1, clientY: 125 })
@@ -289,6 +291,7 @@ describe('reordering is by button or drag, and works offline', () => {
 
   test('the first cannot move up and the last cannot move down', async () => {
     await renderScreen()
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
 
     expect(screen.getByRole('button', { name: 'Move Rent up' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Move Fun down' })).toBeDisabled()
@@ -339,15 +342,29 @@ describe('adding and removing need a connection', () => {
     expect(await screen.findByRole('dialog', { name: 'Mark Insurance as paid for this cycle too?' })).toBeInTheDocument()
   })
 
-  test('removing asks first, then deletes; a refusal is shown in the server\'s words', async () => {
+  test('removing is in Edit mode, asks first, then deletes; a refusal is shown in the server\'s words', async () => {
     server.use(http.delete('/api/cycles/cur/categories/food', () => HttpResponse.json({ status: 422, code: 'category.has-transactions', detail: 'Remove its transactions in this cycle first.' }, { status: 422 })))
     await renderScreen()
-    const sheet = await openEdit('Groceries')
+    expect(screen.queryByRole('button', { name: 'Remove Groceries' })).not.toBeInTheDocument()
 
-    await userEvent.click(sheet.getByRole('button', { name: 'Remove from this cycle' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Groceries' }))
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Remove Groceries?' })).getByRole('button', { name: 'Remove' }))
 
-    expect(await sheet.findByRole('alert')).toHaveTextContent('Remove its transactions in this cycle first.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Remove its transactions in this cycle first.')
+  })
+
+  test('Edit mode swaps the stars for remove and reorder, and Done puts them back', async () => {
+    await renderScreen()
+    expect(screen.getByRole('button', { name: 'Favourite Groceries' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Move Groceries up' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(screen.queryByRole('button', { name: 'Favourite Groceries' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Move Groceries up' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }))
+    expect(screen.getByRole('button', { name: 'Favourite Groceries' })).toBeInTheDocument()
   })
 
   test('offline, both are disabled and the reason is on screen, not hidden', async () => {
@@ -358,17 +375,18 @@ describe('adding and removing need a connection', () => {
 
     expect(screen.getByRole('button', { name: 'Add category' })).toBeDisabled()
     expect(screen.getByText('Adding or removing a category needs a connection.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(screen.getByRole('button', { name: 'Remove Groceries' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }))
     const sheet = await openEdit('Groceries')
-    expect(sheet.getByRole('button', { name: 'Remove from this cycle' })).toBeDisabled()
     expect(sheet.getByRole('button', { name: 'Save' })).toBeEnabled()
   })
 })
 
 describe('favourites are pinned by hand, per device', () => {
-  test('a category is pinned and unpinned from its sheet, and the pin outlives the sheet', async () => {
+  test('a category is pinned and unpinned by its star in the list, and the pin is kept on the device', async () => {
     await renderScreen({ online: false })
-    const sheet = await openEdit('Groceries')
-    const pin = sheet.getByRole('button', { name: 'Favourite' })
+    const pin = screen.getByRole('button', { name: 'Favourite Groceries' })
     expect(pin).toHaveAttribute('aria-pressed', 'false')
 
     await userEvent.click(pin)
@@ -380,19 +398,17 @@ describe('favourites are pinned by hand, per device', () => {
     expect(JSON.parse(localStorage.getItem('budget.favouriteCategories')!)).toEqual([])
   })
 
-  test('a pinned category opens already pinned', async () => {
+  test('a pinned category shows already pinned', async () => {
     localStorage.setItem('budget.favouriteCategories', JSON.stringify(['rent']))
     await renderScreen({ online: false })
-    const sheet = await openEdit('Rent')
 
-    expect(sheet.getByRole('button', { name: 'Favourite' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Favourite Rent' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   test('pinning is a device setting: it needs no connection and queues nothing for the server', async () => {
     await renderScreen({ online: false })
-    const sheet = await openEdit('Rent')
 
-    await userEvent.click(sheet.getByRole('button', { name: 'Favourite' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Favourite Rent' }))
 
     expect(await queued()).toEqual([])
   })

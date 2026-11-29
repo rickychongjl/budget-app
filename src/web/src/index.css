@@ -1,5 +1,6 @@
 @import '@fontsource-variable/inter';
 @import './theme/tokens.css';
+@import './shell/transitions.css';
 
 *,
 *::before,

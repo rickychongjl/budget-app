@@ -1,13 +1,15 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { CalendarCheck, CircleAlert, Star, Trash2 } from 'lucide-react'
+import { CalendarCheck, CircleAlert } from 'lucide-react'
 import { useRef, useState, type CSSProperties } from 'react'
 import { api } from '../../api/client'
 import type { CategoryRollup, CategoryType, EditCategoryRequest } from '../../api/types'
 import { todayIn } from '../../format/dates'
 import { formatMoney, parseMoney } from '../../format/money'
+import { useExit } from '../../motion/useExit'
 import { enqueue } from '../../offline/outbox'
 import { Button } from '../../ui/Button'
-import { CATEGORY_ICONS } from '../../ui/categoryIcons'
+import { CATEGORY_ICONS, categoryIcon } from '../../ui/categoryIcons'
+import { IconChip } from '../../ui/IconChip'
 import { Dialog } from '../../ui/Dialog'
 import { Field } from '../../ui/Field'
 import { SegmentedControl } from '../../ui/SegmentedControl'
@@ -18,7 +20,6 @@ import { useSession } from '../auth/useSession'
 import { useCycle } from '../cycles/useCycle'
 import { useTransactions } from '../transactions/useTransactions'
 import styles from './CategorySheet.module.css'
-import { isFavourite, toggleFavourite } from './favourites'
 
 const TYPES = [
   { value: 'Debit', label: 'Spending' },
@@ -36,23 +37,25 @@ type Props = {
   rows: CategoryRollup[]
   // Absent when adding.
   editing?: CategoryRollup
-  online: boolean
+  // Adding from a suggestion (onboarding's starter chips): the name, type and icon filled in, the budget left to the user.
+  preset?: { name: string; type: CategoryType; icon: string }
   onClose: () => void
 }
 
 // Editing works offline through the outbox and is last-write-wins per field. Adding and removing go straight to the
 // API: a new category has no server id for queued transactions to point at, and "only if it has no transactions"
 // cannot be checked against a queue the server has not seen (design section 7).
-export function CategorySheet({ cycleId, rows, editing, online, onClose }: Props) {
+export function CategorySheet({ cycleId, rows, editing, preset, onClose: onClosed }: Props) {
+  const { closing, close: onClose } = useExit(onClosed)
   const client = useQueryClient()
   const toast = useToast()
   const nameField = useRef<HTMLInputElement>(null)
   const budgetField = useRef<HTMLInputElement>(null)
 
-  const [type, setType] = useState<CategoryType>(editing?.type ?? 'Debit')
-  const [name, setName] = useState(editing?.name ?? '')
+  const [type, setType] = useState<CategoryType>(editing?.type ?? preset?.type ?? 'Debit')
+  const [name, setName] = useState(editing?.name ?? preset?.name ?? '')
   const [budget, setBudget] = useState(editing ? editing.budgeted.toFixed(2) : '')
-  const [icon, setIcon] = useState(editing?.icon ?? 'tag')
+  const [icon, setIcon] = useState(editing?.icon ?? preset?.icon ?? 'tag')
   const [spent, setSpent] = useState<'spread' | 'once'>(editing?.spreadEvenly === false ? 'once' : 'spread')
   // Whether the person touched "How is it spent?". An answer that leaves spreadEvenly out must not be read as
   // "it is a spread cost", which would turn a bill into one the moment anything else on the sheet was saved.
@@ -73,9 +76,6 @@ export function CategorySheet({ cycleId, rows, editing, online, onClose }: Props
   const [colour, setColour] = useState<string>(() => (editing ? toSlot(editing.colour) : (SLOTS.find((slot) => !rows.some((row) => row.colour === slot)) ?? SLOTS[rows.length % SLOTS.length])))
   const [errors, setErrors] = useState<{ name?: string; budget?: string }>({})
   const [problem, setProblem] = useState<string>()
-  const [confirmingRemove, setConfirmingRemove] = useState(false)
-  // Per device, not per cycle: pinning is instant and never queued, so it needs no Save and works offline.
-  const [favourite, setFavourite] = useState(() => (editing ? isFavourite(editing.categoryId) : false))
 
   const done = async () => {
     await client.invalidateQueries({ queryKey: ['cycles'] })
@@ -96,18 +96,6 @@ export function CategorySheet({ cycleId, rows, editing, online, onClose }: Props
     // A new category has no transactions, so the only question is whether to pay this cycle.
     onSuccess: async ({ categoryId }, budgetAmount) => (offerPay && budgetAmount > 0 ? setPaying({ categoryId, amount: budgetAmount }) : done()),
     onError: (error: Error) => setProblem(error.message),
-  })
-  const remove = useMutation({
-    mutationFn: () => api.delete(`/api/cycles/${cycleId}/categories/${editing!.categoryId}`),
-    onSuccess: async () => {
-      navigator.vibrate?.(10)
-      toast.show({ message: 'Removed from this cycle' })
-      await done()
-    },
-    onError: (error: Error) => {
-      setConfirmingRemove(false)
-      setProblem(error.message)
-    },
   })
 
   async function save() {
@@ -157,6 +145,7 @@ export function CategorySheet({ cycleId, rows, editing, online, onClose }: Props
       open
       title={title}
       onClose={onClose}
+      closing={closing}
       footer={
         <Button fullWidth pending={add.isPending} onClick={() => void save()}>
           Save
@@ -164,6 +153,12 @@ export function CategorySheet({ cycleId, rows, editing, online, onClose }: Props
       }
     >
       <div className={styles.form}>
+        {/* What the choices below add up to, live: the row as it will appear on Home and in the Add sheet. */}
+        <div className={styles.preview} aria-hidden="true">
+          <IconChip icon={categoryIcon(icon)} colour={colour} />
+          <span className={styles.previewName}>{name.trim() || (type === 'Debit' ? 'New spending category' : 'New income category')}</span>
+          <span className="num">{formatMoney(parseMoney(budget) ?? 0, me.currency)}</span>
+        </div>
         {problem && (
           <p role="alert" className={styles.problem}>
             <CircleAlert aria-hidden="true" className={styles.problemIcon} />
@@ -233,43 +228,7 @@ export function CategorySheet({ cycleId, rows, editing, online, onClose }: Props
           </div>
         </fieldset>
 
-        {editing && (
-          <div className={styles.group}>
-            {/* A toggle, so it is announced as one; the label never changes, the pressed state does (MASTER 9). */}
-            <Button variant="secondary" icon={Star} aria-pressed={favourite} onClick={() => setFavourite(toggleFavourite(editing.categoryId).includes(editing.categoryId))}>
-              Favourite
-            </Button>
-            <p className={styles.hint}>Listed first when you add a transaction. Saved on this device.</p>
-          </div>
-        )}
-
-        {editing && (
-          <>
-            <Button variant="destructive" icon={Trash2} disabled={!online} onClick={() => setConfirmingRemove(true)}>
-              Remove from this cycle
-            </Button>
-            {!online && <p className={styles.reason}>Removing a category needs a connection.</p>}
-          </>
-        )}
       </div>
-
-      <Dialog
-        open={confirmingRemove}
-        title={`Remove ${editing?.name}?`}
-        onClose={() => setConfirmingRemove(false)}
-        actions={
-          <>
-            <Button variant="secondary" onClick={() => setConfirmingRemove(false)}>
-              Cancel
-            </Button>
-            <Button variant="destructive" pending={remove.isPending} onClick={() => remove.mutate()}>
-              Remove
-            </Button>
-          </>
-        }
-      >
-        It is removed from this cycle only. A category with transactions in this cycle cannot be removed.
-      </Dialog>
 
       <Dialog
         open={paying !== undefined}

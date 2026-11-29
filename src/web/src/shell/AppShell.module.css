@@ -12,6 +12,8 @@
 }
 
 .scroll {
+  grid-row: 2;
+  grid-column: 1;
   overflow-y: auto;
   /* Pull-down must not trigger the browser's refresh in standalone mode. */
   overscroll-behavior-y: contain;
@@ -19,7 +21,19 @@
   scroll-padding-top: var(--top-bar-height);
 }
 
+/* Over the screen's leading edge on a pushed screen, where an edge swipe back starts (shell/useEdgeSwipe.ts). It takes
+   the touch itself, so the browser neither scrolls nor pans while the screen is dragged. */
+.edge {
+  z-index: 1;
+  grid-row: 2;
+  grid-column: 1;
+  justify-self: start;
+  width: 24px;
+  touch-action: none;
+}
+
 .tabBar {
+  grid-row: 3;
   z-index: var(--z-tab-bar);
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -108,4 +122,15 @@
 .add:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
+}
+
+/* The names the screen transitions use (shell/transitions.css). */
+.scroll {
+  view-transition-name: screen;
+  /* Opaque, so a sliding screen covers the one beneath it rather than showing through. */
+  background: var(--color-bg);
+}
+
+.tabBar {
+  view-transition-name: tab-bar;
 }

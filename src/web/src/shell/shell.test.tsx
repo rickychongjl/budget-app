@@ -34,6 +34,7 @@ function renderShell(path = '/') {
           <Route path="activity" element={<Screen title="Activity"><Where /></Screen>} />
           <Route path="cycles" element={<Screen title="Cycles"><Where /></Screen>} />
           <Route path="settings" element={<Screen title="Settings"><Where /></Screen>} />
+          <Route path="settings/categories" element={<Screen title="Categories" back><Where /></Screen>} />
         </Route>
       </Routes>
     </MemoryRouter>
@@ -156,5 +157,43 @@ describe('connectivity banner', () => {
     setOnline(true)
 
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+})
+
+describe('tapping the tab you are on (UITabBarController)', () => {
+  test('from a pushed screen it pops back to the tab root', async () => {
+    const tabs = renderShell('/settings/categories')
+
+    await userEvent.click(tabs.getByRole('link', { name: 'Settings' }))
+
+    expect(screen.getByTestId('where')).toHaveTextContent(/^\/settings$/)
+  })
+
+  test('at the root it stays put and scrolls to the top', async () => {
+    const scrollTo = vi.fn()
+    HTMLElement.prototype.scrollTo = scrollTo
+    const tabs = renderShell('/cycles')
+    scrollTo.mockClear()
+
+    await userEvent.click(tabs.getByRole('link', { name: 'Cycles' }))
+
+    expect(screen.getByTestId('where')).toHaveTextContent('/cycles')
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' })
+    delete (HTMLElement.prototype as Partial<HTMLElement>).scrollTo
+  })
+
+  test('each screen keeps its own scroll position', async () => {
+    const scrollTo = vi.fn()
+    HTMLElement.prototype.scrollTo = scrollTo
+    const tabs = renderShell('/cycles')
+    const main = screen.getByRole('main')
+    main.scrollTop = 300
+    main.dispatchEvent(new Event('scroll'))
+
+    await userEvent.click(tabs.getByRole('link', { name: 'Settings' }))
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 0 })
+    await userEvent.click(tabs.getByRole('link', { name: 'Cycles' }))
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 300 })
+    delete (HTMLElement.prototype as Partial<HTMLElement>).scrollTo
   })
 })

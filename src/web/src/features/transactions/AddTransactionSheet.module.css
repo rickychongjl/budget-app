@@ -184,3 +184,42 @@ button.chip:focus-visible {
 .radio:checked ~ .check {
   visibility: visible;
 }
+
+/* MASTER 9: each key press pulses the amount, the visible stand-in for a key click. Restarted by remounting. */
+.pulse {
+  animation: pulse var(--dur-press) var(--ease-out);
+}
+
+@keyframes pulse {
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+/* Date chips (MASTER 9): Today, Yesterday, Pick…. The fieldset only groups them under one label. */
+.dates {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0;
+  font: var(--text-label);
+  color: var(--color-text-muted);
+}
+
+/* Pick… once a date other than today or yesterday is chosen: selected like a checked radio chip. */
+.chipOn {
+  background: var(--color-primary-soft);
+}
+
+.chipTickOn {
+  flex: none;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  color: var(--color-primary);
+}

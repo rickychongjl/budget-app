@@ -127,7 +127,7 @@ One display-size number per screen. Headings are sentence case. No all-caps exce
 - **Spacing scale (4px base):** `--space-1` 4, `--space-2` 8, `--space-3` 12, `--space-4` 16, `--space-5` 20, `--space-6` 24, `--space-8` 32, `--space-12` 48.
 - Screen side gutter: 16. Gap between cards: 12. Card padding: 16. Gap between sections: 24.
 - **Radius:** `--radius-sm` 8 (inputs, chips, keypad keys), `--radius-md` 12 (cards, buttons), `--radius-lg` 20 (top corners of sheets), `--radius-full` (pills, progress bars, icon chips).
-- **Elevation:** cards have a 1px `--color-border` and no shadow. Only things that float get a shadow: sheets, dialogs and toasts use `--shadow-float` (`0 8px 32px rgba(15,23,42,0.16)` light, `0 8px 32px rgba(0,0,0,0.5)` dark).
+- **Elevation:** cards have a 1px `--color-border` and no shadow. Only things that float get a shadow: sheets, dialogs, toasts and a screen being swiped back use `--shadow-float` (`0 8px 32px rgba(15,23,42,0.16)` light, `0 8px 32px rgba(0,0,0,0.5)` dark).
 - **Z-order:** content 0, tab bar 10, toast 20, scrim 30, sheet and dialog 40.
 
 ## 6. Layout
@@ -139,6 +139,7 @@ One display-size number per screen. Headings are sentence case. No all-caps exce
 - Set `scroll-padding-top` and `scroll-padding-bottom` on the scroll container to the heights of the top bar and tab bar, so a focused element is never hidden behind them.
 - Landscape is supported, not locked out: the same centred column, and sheets scroll internally when the screen is short. The manifest does not set `orientation`.
 - No horizontal scrolling anywhere. Long category names truncate with an ellipsis on one line; amounts never truncate.
+- **Launch images.** The installed app opens on the mark at `--mark-lg` centred on `--color-bg`, in the theme the phone is in (`public/splash/`, made by `scripts/splash.mjs`), so there is no blank or wrong-theme flash before the first screen.
 - Set `overscroll-behavior-y: contain` on the app shell so pull-down does not trigger the browser's refresh in standalone mode.
 - Reserve space for anything that loads (skeletons of the final size) so the layout does not jump.
 
@@ -154,15 +155,20 @@ CSS transitions only. No animation library.
 | `--dur-exit` | 180ms | Sheet and dialog exit (exits are faster than enters) |
 | `--ease-out` | `cubic-bezier(0.2, 0.8, 0.2, 1)` | Entering |
 | `--ease-in` | `cubic-bezier(0.4, 0, 1, 1)` | Leaving |
+| `--dur-nav` | 350ms | Screen push and pop |
+| `--ease-spring` | `linear(...)`, a sampled critically damped spring | Screen push and pop, sheet enter. No overshoot |
 
 - Animate `transform` and `opacity` only. Progress bars animate `transform: scaleX()`, never `width`.
 - Press feedback: `scale(0.98)` plus the `surface-2` background. There is no hover-only behaviour anywhere.
 - Under `prefers-reduced-motion: reduce`: no transforms, sheets and dialogs appear with a 100ms fade, progress bars render at their final value.
-- Haptics (`navigator.vibrate(10)`) where supported: on saving a transaction and on confirming a destructive action. Never on plain navigation.
+- Haptics (`navigator.vibrate(10)`) where supported: on saving a transaction and on confirming a destructive action. Never on plain navigation. iOS Safari supports none, so every haptic moment also has a visible one (section 9, Add-transaction sheet).
+- **Screen transitions.** Drilling in (a category row, a cycle row, the Categories card) is a push: the new screen slides in from the trailing edge over the old one, which drifts a quarter of the way out, over `--dur-nav` with `--ease-spring`. Back is the same played backwards (a pop). Switching tabs and changing a filter never slide. Only the routed screen moves; the tab bar holds still. Built with the View Transitions API (`navigation/transition.ts`); without it, and under reduced motion, the screen just changes.
+- **Exits.** Sheets, dialogs and toasts leave the way they came over `--dur-exit` with `--ease-in`: a sheet sinks, a dialog shrinks and fades, a toast drops and fades.
+- The large title on a tab's root screen collapses into the top bar as the screen scrolls (section 9, App shell). It is the one motion tied to scrolling, because it is driven by the scroll and settles with it, as iOS does.
 
 ## 8. Icons
 
-- Lucide (`lucide-react`), outline style only, stroke width 2 everywhere. Two sizes: `--icon-md` 24px (default) and `--icon-sm` 20px (inside buttons and badges). No other sizes, no filled variants.
+- Lucide (`lucide-react`), outline style only, stroke width 2 everywhere. Two sizes: `--icon-md` 24px (default) and `--icon-sm` 20px (inside buttons and badges). No other sizes, no filled variants. One exception: a pinned category's star fills with `--cat-ochre` (outline and muted when not pinned), as iOS fills `star`.
 - Icons that carry meaning (status icons, icon-only buttons) need 3:1 or better against their background. Align icons to the text's centre line with an 8px gap.
 - Sign-in provider buttons follow the provider's own branding, unmodified: their mark, their wording and their colours. They are the only third-party brand assets in the app. Today that is **"Continue with Google"**, with Google's four-colour "G" and Google's light and dark button colours (fill, stroke, text) as `--brand-google-*` tokens, the one place a non-semantic colour is allowed; **"Sign in with Apple"** follows Apple's guidelines when it is added (L1b). Microsoft sign-in has been removed. The button keeps our height (48), radius and focus ring; the label is Inter 600 rather than Google's Roboto Medium, because the app self-hosts one typeface. When a provider is offered, its button comes first and "Try the demo" is the secondary button under it.
 - The app mark (`BrandMark`, drawn from `public/favicon.svg`, the same file the PWA icons are rasterised from) is the one full-colour, non-Lucide icon of our own. It appears in three places only: before the title in every screen's top bar (`--icon-md`), as the Home tab's icon (`--icon-md`), and above the name on the sign-in screen (`--mark-lg`). It is always decorative (`alt=""`), because a name or title beside it says the same thing.
@@ -177,9 +183,11 @@ Every interactive element is at least 44x44px (48px preferred) with at least 8px
 
 **Gestures.** One gesture per region. A sheet is dragged by its handle and header only, so dragging never fights the sheet's own scrolling. No swipe actions on list rows (edit and delete are reached by tapping the row), which also keeps the phone's edge back-swipe free. Every drag has a button alternative.
 
-**App shell.** Top bar (56px plus top inset): the app mark then the screen title on the left, at most one action on the right. Scrolling content. Bottom tab bar.
+**Edge swipe back.** On a pushed screen in the installed app, a swipe from the leading 24px drags the screen right with the finger, carrying `--shadow-float` on its leading edge while it is lifted. Released past a third of the width, or on a flick, it finishes the pop from where the finger let go (`--dur-base`); otherwise it springs back. It is installed-only, because in a Safari tab the browser's own edge swipe already goes back. Unlike iOS, the screen underneath is not drawn until the pop starts; the background shows through while dragging. The back button stays.
 
-**Bottom tab bar.** Five tabs, the most it may hold: Home, Activity, Add, Cycles, Settings. Height 56px plus bottom inset, `--color-surface`, 1px top border. Each tab except Add is an icon with a caption label that is always visible. Home's icon is the app mark (section 8), not `house`; Activity's is `receipt-text`. The tab's label stays "Home", but the Home screen's title in the top bar is the app's name, "Tightarse", in every state (loading, error, empty). Active tab: `--color-primary` icon and label on a `--color-primary-soft` pill. Add sits in the middle as a raised 56px circle, filled `--color-primary` with a `--color-on-primary` `plus`, standing 16px proud of the bar; it is the one control with `--shadow-float` (cards stay flat). It has no caption, so its accessible name is "Add transaction". It opens the add-transaction sheet over the current screen rather than navigating, and is never marked current. Each tab keeps its own scroll position and history; the back gesture is predictable.
+**App shell.** Top bar (56px plus top inset): the app mark then the screen title on the left, at most one action on the right. Scrolling content. Bottom tab bar. A tab's root screen (Home, Activity, Cycles, Settings) opens with a large title in `--text-display` under a bar that holds only the mark; as the content scrolls, the large title scrolls away and the screen title fades into the bar, with a hairline `--color-border` under the bar once content is beneath it. Pushed screens use the compact bar from the start.
+
+**Bottom tab bar.** Five tabs, the most it may hold: Home, Activity, Add, Cycles, Settings. Height 56px plus bottom inset, `--color-surface`, 1px top border. Each tab except Add is an icon with a caption label that is always visible. Home's icon is the app mark (section 8), not `house`; Activity's is `receipt-text`. The tab's label stays "Home", but the Home screen's title in the top bar is the app's name, "Tightarse", in every state (loading, error, empty). Active tab: `--color-primary` icon and label on a `--color-primary-soft` pill. Add sits in the middle as a raised 56px circle, filled `--color-primary` with a `--color-on-primary` `plus`, standing 16px proud of the bar; it is the one control with `--shadow-float` (cards stay flat). It has no caption, so its accessible name is "Add transaction". It opens the add-transaction sheet over the current screen rather than navigating, and is never marked current. Each tab keeps its own scroll position and history; the back gesture is predictable. Tapping the tab you are already on scrolls its root to the top, or from a pushed screen pops back to the root.
 
 **Card.** `--color-surface`, 1px border, `--radius-md`, 16 padding. A tappable card shows a trailing `chevron-right`. Rows inside a list where every row is tappable (category rows, Activity rows) carry no chevron: it would be on every line and say nothing.
 
@@ -194,6 +202,12 @@ A category row is a link to Activity filtered to that category in that cycle.
 
 **Activity.** The current cycle's transactions (or, from a category row, that row's cycle), grouped by day, newest first. Each day has a heading, "Today", "Yesterday", then "Sat 21 Nov", with that day's total right-aligned in `.num`. Above the list: the cycle's date range as a caption, a Spending / Income segmented control, then a chip row ("All" plus each category of that type). The filter is kept in the URL, so a category row links straight to it and Back returns to the same view. A row is the category's icon chip, its name, the note (muted, truncates) and the amount; tapping it opens the edit sheet. Reached from a category row it has a Back button; from the tab it does not.
 
+**Categories (Settings).** Two modes, as an iOS list has. View: each row is the category's chip, name and budget (a tap opens its sheet) and a favourite star toggle (`aria-pressed`). Edit, from Edit / Done as the top bar's one action: each row gains a remove button (`circle-minus` in `--color-negative`, confirmed by a dialog), the move up / move down buttons and the drag handle, and drops its chip to leave the name room; the star is hidden. The category sheet opens with a live preview of the row (chip, name, budget) above its fields and holds no favourite or remove controls.
+
+**Settings.** An inset grouped list, as iOS Settings is (`ui/ListGroup`). Each group has a muted `--text-label` header over one `--color-surface` card with 1px border and `--radius-md`; its rows are at least 52px tall and split by `--color-border` hairlines, and a muted caption footnote may sit under the card. A row reads its value on the right in `--color-text-muted` (truncating), and a row that opens something carries a `chevron-right`. Changing a value opens a sheet (Start date, Profile) so the list itself never holds a form; actions (Export my data, Sign out) are plain rows with a leading icon, and Delete account is a row in `--color-negative`. Groups: Appearance, Budget, Plan, Current cycle, Profile, Account.
+
+**Onboarding.** A focused flow: the tab bar is hidden from start to finish, as a full-screen cover hides it natively, and every step has a Back button. One step per screen, each its own history entry (`?step=`), pushed forward and popped back: "About you" (a new account only, captioned "Before you start"), then "Step 1 of 3" dates and opening balance, "Step 2 of 3" categories, "Step 3 of 3" confirm. The caption sits above the step's heading in muted `--text-caption`. Each step ends in one full-width primary button. Coming back to a draft opens on the categories with the dates one Back away. The categories step offers suggestions (Rent, Groceries, Eating out, Transport, Bills, Phone and internet, Fun, Salary) as `--color-surface-2` pills with the category icon and a trailing `plus`; one the cycle already has is not offered, and a tap opens the category sheet filled in except for the budget. The confirm step reads the cycle back as a grouped list (dates, opening balance, categories, spending budget, expected income) above Confirm budget.
+
 **Status badge.** Pill, caption size, soft background with matching status text colour, icon plus word. Used in the cycle list (Current, Past, Upcoming, Draft) and on cycle detail.
 
 **Buttons.** Height 48, `--radius-md`, `--text-label` at 600. Primary (filled `--color-primary`), secondary (1px `--color-border-strong`, transparent), ghost (text only), destructive (filled `--color-negative-fill`). One primary button per screen. A sticky bottom primary button is full width. While a request is pending the button is disabled and shows a spinner in place of its icon, keeping its width.
@@ -206,8 +220,9 @@ A category row is a link to Activity filtered to that category in that cycle.
 - Order, top to bottom: Spending / Income, amount, category chips, keypad, date, note, then the sticky Save. A spend on a usual category is amount, one tap, Save, with nothing to scroll at 360px.
 - Category chips: at most six categories of the chosen type, as one radio group of pills (44px tall, `--color-surface-2`, no border: the category's icon in its slot colour, then the name, which truncates). Order: pinned favourites (in the order they were pinned), then the most used on this device, then the cycle's own order to fill. A pin is per device and is set from the category's own sheet on Categories; the use count is per device too. Selected is the `--color-primary-soft` tint plus a tick that stands in place of the icon, so the pill keeps its width and nothing rewraps; the focus ring is on the pill. A category picked from More, or the one being edited, is shown as the selected chip even when it is not among the six.
 - A last pill, More, appears only when some categories are not chips. It opens a search field and the full list under the chips: favourites, then the last-used category, then the rest. Pinned rows carry a small star, and the grouping is a caption reading "Favourites" rather than a heading, because every row belongs to one radio group. Rows are category rows without the bar. Picking one closes the list. The list is capped at about four rows and scrolls inside its own box.
-- The date defaults to today. The note is optional and always shown, full width under the date: never behind a button.
-- Save is a sticky primary button, disabled until there is an amount and a category. On save: haptic, the sheet closes, and a toast says "Saved" with an Undo action.
+- The date is a row of chips, Today, Yesterday and Pick…, with Today selected. Pick… opens the system date picker and its chip then shows the chosen date. The note is optional and always shown, full width under the date: never behind a button.
+- Every keypad press gives the amount a brief pulse (scale 1.04 over `--dur-press`), the visible stand-in for the key click iOS gives native keyboards.
+- Save is a sticky primary button, disabled until there is an amount and a category. On save: haptic, a tick replaces the button's label for `--dur-base`, the sheet closes, the toast says "Saved" with an Undo action, and on Home the category's row is tinted `--color-primary-soft` for one second while its bar eases to the new length.
 - Saving into a past cycle shows the closing-balance prompt (see Dialog).
 
 **Bottom sheet.** `--color-surface`, `--radius-lg` on the top corners, a 36x4px drag handle, scrim behind. Maximum height 90dvh with internal scrolling. Closes by dragging down, tapping the scrim, the Escape key, or a visible Close button (a drag is never the only way). Focus is trapped while open and returns to the element that opened it.
@@ -215,7 +230,7 @@ A category row is a link to Activity filtered to that category in that cycle.
 **Dialog.** Centred, maximum width 320, for confirmations only. Title, one or two sentences, two buttons with the safe choice on the left. Required uses:
 - Moving the cycle start date: "This also moves every upcoming cycle. Past cycles stay as they are."
 - Editing a past cycle's transactions: "You changed a past cycle. Update its closing balance too?" with "Update balance" and "Not now".
-- Any delete.
+- Any delete that cannot be undone (a category, the account). Deleting a transaction is not confirmed: it happens at once and the toast says "Deleted" with Undo.
 
 **Toast.** Sits above the tab bar, `--shadow-float`, disappears after 4 seconds, one at a time, announced with `aria-live="polite"`. An error toast stays until dismissed.
 
@@ -270,7 +285,7 @@ Recharts, drawn as SVG.
 - Pie and donut charts. The user stories ask for per-category status and a trend line; neither is a proportion.
 - Hover-only behaviour, tooltips that need hover, `cursor: pointer` as the only affordance.
 - Placeholder-only labels. Errors shown only at the top of a form.
-- Animating `width`, `height`, `top` or `left`. Scroll-triggered animation. Any animation library.
+- Animating `width`, `height`, `top` or `left`. Scroll-triggered animation, except the collapsing large title (section 7). Any animation library.
 - Web fonts from a CDN.
 - Disabling zoom. Text under 12px.
 - More than one primary button per screen. More than five bottom tabs.
