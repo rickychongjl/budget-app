@@ -74,7 +74,7 @@ These keep the PWA a clean foundation for the rewrite.
 | Activity (`/activity`, `?cycle=&category=`) | `ActivityView(cycle:category:)` | `List` with `Section` per day; the day heading becomes a sticky section header for free. |
 | Cycles (`/cycles`) | `CyclesView` | Swift Charts replaces Recharts; keep the summary sentence and table view (`trend.ts` rules). |
 | Cycle detail (`/cycles/:id`) | `CycleDetailView` | |
-| Settings (`/settings`) | `Form` (inset grouped) | |
+| Settings (`/settings`) | `Form` (inset grouped) | `ui/ListGroup` is a `Section` with a header and footer; `ListRow` with a value is a `LabeledContent`, and one that opens a sheet is a `Button` that sets the sheet's state. Start date and Profile are edited in sheets, as in the PWA. |
 | Categories (`/settings/categories`) | `List` with `EditButton`, `.onMove`, `.onDelete` | Edit mode is the native home of reorder and remove. |
 | Category sheet | `.sheet` with a `Form` | |
 | Onboarding (`/onboarding`) | A full-screen cover with a stack of step views | |

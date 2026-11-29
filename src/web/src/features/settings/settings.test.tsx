@@ -50,6 +50,12 @@ beforeEach(async () => {
 })
 
 describe('profile', () => {
+  // The list only reads; the name and time zone are changed in a sheet opened from either row.
+  async function openProfile() {
+    await userEvent.click(within(screen.getByRole('region', { name: 'Profile' })).getByRole('button', { name: /^Name/ }))
+    return within(await screen.findByRole('dialog', { name: 'Profile' }))
+  }
+
   test('sends only what changed, then refreshes who you are', async () => {
     let body: unknown
     server.use(http.patch('/api/me', async ({ request }) => {
@@ -58,7 +64,7 @@ describe('profile', () => {
     }))
     const client = renderSettings()
     const invalidated = vi.spyOn(client, 'invalidateQueries')
-    const profile = within(screen.getByRole('region', { name: 'Profile' }))
+    const profile = await openProfile()
 
     await userEvent.clear(profile.getByLabelText('Display name'))
     await userEvent.type(profile.getByLabelText('Display name'), 'Ricky C')
@@ -67,13 +73,14 @@ describe('profile', () => {
     await waitFor(() => expect(body).toEqual({ displayName: 'Ricky C' }))
     await waitFor(() => expect(invalidated).toHaveBeenCalledWith({ queryKey: ['me'] }))
     expect(await screen.findByText('Profile saved')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Profile' })).not.toBeInTheDocument())
   })
 
   test('the time zone is chosen from the real list, and is what decides "today"', async () => {
     let body: unknown
     server.use(http.patch('/api/me', async ({ request }) => ((body = await request.json()), HttpResponse.json(RICKY))))
     renderSettings()
-    const profile = within(screen.getByRole('region', { name: 'Profile' }))
+    const profile = await openProfile()
 
     expect(profile.getByLabelText('Time zone')).toHaveValue('Australia/Sydney')
     await userEvent.selectOptions(profile.getByLabelText('Time zone'), 'Australia/Perth')
@@ -84,7 +91,7 @@ describe('profile', () => {
 
   test('an empty name is caught at the field', async () => {
     renderSettings()
-    const profile = within(screen.getByRole('region', { name: 'Profile' }))
+    const profile = await openProfile()
 
     await userEvent.clear(profile.getByLabelText('Display name'))
     await userEvent.click(profile.getByRole('button', { name: 'Save profile' }))
@@ -93,27 +100,40 @@ describe('profile', () => {
     expect(profile.getByLabelText('Display name')).toHaveFocus()
   })
 
-  test('nothing to save until something changes', () => {
+  test('nothing to save until something changes', async () => {
     renderSettings()
 
-    expect(within(screen.getByRole('region', { name: 'Profile' })).getByRole('button', { name: 'Save profile' })).toBeDisabled()
+    expect((await openProfile()).getByRole('button', { name: 'Save profile' })).toBeDisabled()
+  })
+
+  test('the rows read the saved profile', () => {
+    renderSettings()
+    const profile = within(screen.getByRole('region', { name: 'Profile' }))
+
+    expect(profile.getByRole('button', { name: /^Name/ })).toHaveTextContent('Ricky')
+    expect(profile.getByRole('button', { name: /^Time zone/ })).toHaveTextContent('Australia/Sydney')
+    expect(profile.getByText('AUD')).toBeInTheDocument()
   })
 
   test('the shared demo profile is read-only, and says so', () => {
     renderSettings({ ...RICKY, displayName: 'Demo', isDemo: true })
     const profile = within(screen.getByRole('region', { name: 'Profile' }))
 
-    expect(profile.getByLabelText('Display name')).toBeDisabled()
-    expect(profile.getByLabelText('Time zone')).toBeDisabled()
+    expect(profile.getByText('Demo')).toBeInTheDocument()
+    expect(profile.queryByRole('button')).not.toBeInTheDocument()
     expect(profile.getByText('The demo profile is shared, so it cannot be changed.')).toBeInTheDocument()
-    expect(profile.queryByRole('button', { name: 'Save profile' })).not.toBeInTheDocument()
   })
 })
 
 // Stories "Settings 3 to 5": only the current cycle's start moves; the system says it also moves every upcoming cycle
 // and asks first; past cycles never move.
 describe('current cycle start date', () => {
-  const section = async () => within(await screen.findByRole('region', { name: 'Current cycle' }))
+  // The row reads the start; it is changed in a sheet.
+  const section = async () => {
+    const region = within(await screen.findByRole('region', { name: 'Current cycle' }))
+    await userEvent.click(region.getByRole('button', { name: /^Start date/ }))
+    return within(await screen.findByRole('dialog', { name: 'Start date' }))
+  }
 
   test('shows the start and the end it implies; the end is never a field', async () => {
     renderSettings()
@@ -140,7 +160,7 @@ describe('current cycle start date', () => {
     expect(sent).toBe(false)
 
     await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Move the start date?' })).not.toBeInTheDocument()
     expect(sent).toBe(false)
   })
 
@@ -153,7 +173,7 @@ describe('current cycle start date', () => {
     await userEvent.clear(cycle.getByLabelText('Start date'))
     await userEvent.type(cycle.getByLabelText('Start date'), '2026-09-12')
     await userEvent.click(cycle.getByRole('button', { name: 'Move start date' }))
-    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Move' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Move the start date?' })).getByRole('button', { name: 'Move' }))
 
     await waitFor(() => expect(body).toEqual({ startDate: '2026-09-12' }))
     expect(await screen.findByText('Start date moved')).toBeInTheDocument()
@@ -167,10 +187,10 @@ describe('current cycle start date', () => {
     await userEvent.clear(cycle.getByLabelText('Start date'))
     await userEvent.type(cycle.getByLabelText('Start date'), '2026-09-01')
     await userEvent.click(cycle.getByRole('button', { name: 'Move start date' }))
-    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Move' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Move the start date?' })).getByRole('button', { name: 'Move' }))
 
     await waitFor(() => expect(cycle.getByLabelText('Start date')).toHaveAccessibleDescription('A cycle must start after the previous cycle ends.'))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Move the start date?' })).not.toBeInTheDocument()
   })
 
   test('there is nothing to move until a cycle is confirmed', async () => {

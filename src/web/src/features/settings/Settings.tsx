@@ -10,9 +10,9 @@ import { getPreference, setPreference, type ThemePreference } from '../../theme/
 import { useExit } from '../../motion/useExit'
 import { useAppNavigate } from '../../navigation/useAppNavigate'
 import { Button } from '../../ui/Button'
-import { Card } from '../../ui/Card'
 import { Dialog } from '../../ui/Dialog'
 import { Field } from '../../ui/Field'
+import { ListGroup, ListItem, ListRow } from '../../ui/ListGroup'
 import { SegmentedControl } from '../../ui/SegmentedControl'
 import { Sheet } from '../../ui/Sheet'
 import { useToast } from '../../ui/useToast'
@@ -32,10 +32,13 @@ export function Settings() {
   const { me, signOut } = useSession()
   const toast = useToast()
   const navigate = useAppNavigate()
+  const online = useOnline()
   const current = useCurrentCycle()
   const [theme, setTheme] = useState<ThemePreference>(getPreference)
   const [leaving, setLeaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const exportId = useId()
+  const exportData = useExport()
 
   async function leave() {
     setLeaving(true)
@@ -47,62 +50,69 @@ export function Settings() {
     }
   }
 
+  // The sheet closes first, which returns focus to the row that opened it; then focus moves on to Export.
+  function exportFirst() {
+    setDeleting(false)
+    setTimeout(() => document.getElementById(exportId)?.focus())
+  }
+
   const cycle = current.data?.cycle
 
+  // MASTER 9, Settings: an inset grouped list, as iOS Settings is. Each value is read on its row; changing one opens a
+  // sheet, so the list itself never holds a form.
   return (
     <Screen title="Settings">
-      <section className={styles.section}>
-        <h2 className={styles.heading}>Appearance</h2>
-        <SegmentedControl
-          label="Theme"
-          options={THEMES}
-          value={theme}
-          onChange={(next) => {
-            setTheme(next)
-            setPreference(next)
-          }}
-        />
-      </section>
+      <ListGroup title="Appearance">
+        <ListItem>
+          <SegmentedControl
+            label="Theme"
+            options={THEMES}
+            value={theme}
+            onChange={(next) => {
+              setTheme(next)
+              setPreference(next)
+            }}
+          />
+        </ListItem>
+      </ListGroup>
 
-      <section className={styles.section}>
-        <h2 className={styles.heading}>Budget</h2>
-        <Card onClick={() => navigate('/settings/categories')}>
-          {/* Spans: the tappable card is a button, which may only hold phrasing content. */}
-          <span className={styles.name}>Categories and budgets</span>
-          <span className={styles.detail}>For the current cycle and the ones after it.</span>
-        </Card>
-      </section>
+      <ListGroup title="Budget" footer="For the current cycle and the ones after it.">
+        <ListRow label="Categories and budgets" navigates onClick={() => navigate('/settings/categories')} />
+      </ListGroup>
 
       <PlanSection />
 
       {/* Only the current cycle's start can move (story "Settings 3"), and only once it is confirmed. Remounts when the
-          saved date changes, so the field never shows a stale one. */}
+          saved date changes, so the sheet never shows a stale one. */}
       {cycle?.status === 'Confirmed' && <StartDate key={`${cycle.id}:${cycle.startDate}`} cycle={cycle} me={me} />}
 
       <Profile key={`${me.displayName}:${me.timeZone}`} me={me} />
 
-      <section aria-labelledby="account" className={styles.section}>
-        <h2 id="account" className={styles.heading}>
-          Account
-        </h2>
-        <ExportData id={exportId} />
-        <Button variant="secondary" icon={LogOut} pending={leaving} onClick={leave}>
-          Sign out
-        </Button>
-        <DeleteAccount exportId={exportId} />
-      </section>
+      <ListGroup
+        title="Account"
+        footer={
+          <>
+            <p>{online ? 'Export is a ZIP with a spreadsheet (CSV) of your cycles, categories and transactions, and one JSON file with everything.' : 'Needs a connection.'}</p>
+            {me.isDemo ? <p>The demo is shared, so it can't be deleted.</p> : !online && <p>Deleting your account needs a connection.</p>}
+          </>
+        }
+      >
+        <ListRow id={exportId} label="Export my data" icon={Download} pending={exportData.isPending} disabled={!online} onClick={() => exportData.mutate()} />
+        <ListRow label="Sign out" icon={LogOut} pending={leaving} onClick={leave} />
+        {/* Decision D5. The demo is shared and the server refuses it (demo.account.undeletable), so it is not offered. */}
+        {!me.isDemo && <ListRow label="Delete account" icon={Trash2} tone="destructive" disabled={!online} onClick={() => setDeleting(true)} />}
+      </ListGroup>
+      {/* Mounted only while open, so the typed word never survives a close. */}
+      {deleting && <DeleteAccountSheet onClose={() => setDeleting(false)} onExportFirst={exportFirst} />}
     </Screen>
   )
 }
 
-// A download, not a write, but it needs the server: disabled offline and says so (CLAUDE.md "needs a connection"). Fetched
-// through the API client rather than a plain link, so a refusal (rate limit, signed out) is a toast here instead of a broken
-// file in the browser's downloads.
-function ExportData({ id }: { id: string }) {
+// A download, not a write, but it needs the server. Fetched through the API client rather than a plain link, so a refusal
+// (rate limit, signed out) is a toast here instead of a broken file in the browser's downloads.
+function useExport() {
   const toast = useToast()
-  const online = useOnline()
-
-  const exportData = useMutation({
+  return useMutation({
     mutationFn: () => api.download('/api/me/export'),
     onSuccess: ({ blob, fileName }) => {
       saveFile(blob, fileName ?? 'tightarse-export.zip')
@@ -111,48 +121,10 @@ function ExportData({ id }: { id: string }) {
     onError: (error: Error) =>
       toast.show({ message: error instanceof NetworkError ? "Couldn't export. Check your connection and try again." : error.message, tone: 'error' }),
   })
-
-  return (
-    <>
-      <Button id={id} variant="secondary" icon={Download} pending={exportData.isPending} disabled={!online} onClick={() => exportData.mutate()}>
-        Export my data
-      </Button>
-      <p className={styles.detail}>{online ? 'A ZIP with a spreadsheet (CSV) of your cycles, categories and transactions, and one JSON file with everything.' : 'Needs a connection.'}</p>
-    </>
-  )
 }
 
 // What the server checks for (DeleteAccount.Confirmation).
 const CONFIRMATION = 'DELETE'
-
-// Decision D5: everything goes at once, after the word is typed. The demo is shared and the server refuses it
-// (demo.account.undeletable), so it is not offered there.
-function DeleteAccount({ exportId }: { exportId: string }) {
-  const { me } = useSession()
-  const online = useOnline()
-  const [open, setOpen] = useState(false)
-
-  // The sheet closes first, which returns focus to the button that opened it; then focus moves on to Export.
-  function exportFirst() {
-    setOpen(false)
-    setTimeout(() => document.getElementById(exportId)?.focus())
-  }
-
-  if (me.isDemo) {
-    return <p className={styles.detail}>The demo is shared, so it can't be deleted.</p>
-  }
-
-  return (
-    <>
-      <Button variant="destructive" icon={Trash2} disabled={!online} onClick={() => setOpen(true)}>
-        Delete account
-      </Button>
-      {!online && <p className={styles.detail}>Deleting your account needs a connection.</p>}
-      {/* Mounted only while open, so the typed word never survives a close. */}
-      {open && <DeleteAccountSheet onClose={() => setOpen(false)} onExportFirst={exportFirst} />}
-    </>
-  )
-}
 
 // A Sheet rather than a Dialog because it holds a field (MASTER 9: a Dialog is for confirmations only).
 function DeleteAccountSheet({ onClose: onClosed, onExportFirst }: { onClose: () => void; onExportFirst: () => void }) {
@@ -243,10 +215,26 @@ function DeleteAccountSheet({ onClose: onClosed, onExportFirst }: { onClose: () 
 }
 
 function StartDate({ cycle, me }: { cycle: Cycle; me: Me }) {
+  const today = todayIn(me.timeZone)
+  const [open, setOpen] = useState(false)
+  // The end date is shown, never asked for: a cycle is fixed at 30 days (CLAUDE.md decision 10).
+  const ends = (start: string) => `Ends ${formatDate(addDays(start, me.cycleLengthDays - 1), today)}. A cycle is always ${me.cycleLengthDays} days.`
+
+  return (
+    <>
+      <ListGroup title="Current cycle" footer={ends(cycle.startDate)}>
+        <ListRow label="Start date" value={formatDate(cycle.startDate, today)} navigates onClick={() => setOpen(true)} />
+      </ListGroup>
+      {open && <StartDateSheet cycle={cycle} ends={ends} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
+function StartDateSheet({ cycle, ends, onClose: onClosed }: { cycle: Cycle; ends: (start: string) => string; onClose: () => void }) {
+  const { closing, close: onClose } = useExit(onClosed)
   const client = useQueryClient()
   const toast = useToast()
   const online = useOnline()
-  const today = todayIn(me.timeZone)
   const [startDate, setStartDate] = useState(cycle.startDate)
   const [asking, setAsking] = useState(false)
   const [error, setError] = useState<string>()
@@ -257,6 +245,7 @@ function StartDate({ cycle, me }: { cycle: Cycle; me: Me }) {
     mutationFn: () => api.patch<Cycle>(`/api/cycles/${cycle.id}`, { startDate }),
     onSuccess: async () => {
       setAsking(false)
+      onClose()
       toast.show({ message: 'Start date moved' })
       await client.invalidateQueries({ queryKey: ['cycles'] })
     },
@@ -267,26 +256,33 @@ function StartDate({ cycle, me }: { cycle: Cycle; me: Me }) {
   })
 
   return (
-    <section aria-labelledby="current-cycle" className={styles.section}>
-      <h2 id="current-cycle" className={styles.heading}>
-        Current cycle
-      </h2>
-      <Field
-        label="Start date"
-        type="date"
-        value={startDate}
-        error={error}
-        // The end date is shown, never asked for: a cycle is fixed at 30 days (CLAUDE.md decision 10).
-        hint={startDate ? `Ends ${formatDate(addDays(startDate, me.cycleLengthDays - 1), today)}. A cycle is always ${me.cycleLengthDays} days.` : undefined}
-        onChange={(event) => {
-          setStartDate(event.target.value)
-          setError(undefined)
-        }}
-      />
-      <Button variant="secondary" disabled={!online || !startDate || startDate === cycle.startDate} onClick={() => setAsking(true)}>
-        Move start date
-      </Button>
-      {!online && <p className={styles.detail}>Needs a connection.</p>}
+    <>
+      <Sheet
+        open
+        title="Start date"
+        closing={closing}
+        onClose={() => !move.isPending && onClose()}
+        footer={
+          <Button fullWidth disabled={!online || !startDate || startDate === cycle.startDate} onClick={() => setAsking(true)}>
+            Move start date
+          </Button>
+        }
+      >
+        <div className={styles.sheetBody}>
+          <Field
+            label="Start date"
+            type="date"
+            value={startDate}
+            error={error}
+            hint={startDate ? ends(startDate) : undefined}
+            onChange={(event) => {
+              setStartDate(event.target.value)
+              setError(undefined)
+            }}
+          />
+          {!online && <p className={styles.detail}>Needs a connection.</p>}
+        </div>
+      </Sheet>
 
       {/* MASTER 9, required use of a dialog. The safe choice is on the left. Transactions keep their cycle whatever the
           new dates are (story "Settings 6"), so nothing is said about them moving. */}
@@ -307,11 +303,30 @@ function StartDate({ cycle, me }: { cycle: Cycle; me: Me }) {
       >
         This also moves every upcoming cycle. Past cycles stay as they are.
       </Dialog>
-    </section>
+    </>
   )
 }
 
 function Profile({ me }: { me: Me }) {
+  const [open, setOpen] = useState(false)
+  // Every visitor shares the demo's one User row, so the API refuses changes to it (demo.profile.readonly): the rows only
+  // read.
+  const edit = me.isDemo ? undefined : () => setOpen(true)
+
+  return (
+    <>
+      <ListGroup title="Profile" footer={me.isDemo ? 'The demo profile is shared, so it cannot be changed.' : 'The time zone decides which day is "today", and so which cycle is current.'}>
+        <ListRow label="Name" value={me.displayName} navigates={!me.isDemo} onClick={edit} />
+        <ListRow label="Time zone" value={me.timeZone} navigates={!me.isDemo} onClick={edit} />
+        <ListRow label="Currency" value={me.currency} />
+      </ListGroup>
+      {open && <ProfileSheet me={me} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
+function ProfileSheet({ me, onClose: onClosed }: { me: Me; onClose: () => void }) {
+  const { closing, close: onClose } = useExit(onClosed)
   const client = useQueryClient()
   const toast = useToast()
   const online = useOnline()
@@ -328,6 +343,7 @@ function Profile({ me }: { me: Me }) {
   const save = useMutation({
     mutationFn: (body: { displayName?: string; timeZone?: string }) => api.patch<Me>('/api/me', body),
     onSuccess: async () => {
+      onClose()
       toast.show({ message: 'Profile saved' })
       await client.invalidateQueries({ queryKey: ['me'] })
     },
@@ -349,18 +365,24 @@ function Profile({ me }: { me: Me }) {
   }
 
   return (
-    <section aria-labelledby="profile" className={styles.section}>
-      <h2 id="profile" className={styles.heading}>
-        Profile
-      </h2>
-      <form className={styles.section} onSubmit={submit} noValidate>
-        {/* Every visitor shares the demo's one User row, so the API refuses changes to it (demo.profile.readonly). */}
-        <Field ref={nameField} label="Display name" value={displayName} maxLength={100} disabled={me.isDemo} error={nameError ?? problem} onChange={(event) => setDisplayName(event.target.value)} />
+    <Sheet
+      open
+      title="Profile"
+      closing={closing}
+      onClose={() => !save.isPending && onClose()}
+      footer={
+        <Button type="submit" form="profile" fullWidth pending={save.isPending} disabled={!changed || !online}>
+          Save profile
+        </Button>
+      }
+    >
+      <form id="profile" className={styles.sheetBody} onSubmit={submit} noValidate>
+        <Field ref={nameField} label="Display name" value={displayName} maxLength={100} error={nameError ?? problem} onChange={(event) => setDisplayName(event.target.value)} />
         <div className={styles.zone}>
           <label htmlFor={zoneId} className={styles.zoneLabel}>
             Time zone
           </label>
-          <select id={zoneId} className={styles.select} value={timeZone} disabled={me.isDemo} onChange={(event) => setTimeZone(event.target.value)}>
+          <select id={zoneId} className={styles.select} value={timeZone} onChange={(event) => setTimeZone(event.target.value)}>
             {zones.map((zone) => (
               <option key={zone} value={zone}>
                 {zone}
@@ -369,19 +391,8 @@ function Profile({ me }: { me: Me }) {
           </select>
           <p className={styles.detail}>Decides which day is "today", and so which cycle is current.</p>
         </div>
-        <p className={styles.detail}>Currency: {me.currency}</p>
-
-        {me.isDemo ? (
-          <p className={styles.detail}>The demo profile is shared, so it cannot be changed.</p>
-        ) : (
-          <>
-            <Button type="submit" variant="secondary" pending={save.isPending} disabled={!changed || !online}>
-              Save profile
-            </Button>
-            {!online && <p className={styles.detail}>Needs a connection.</p>}
-          </>
-        )}
+        {!online && <p className={styles.detail}>Needs a connection.</p>}
       </form>
-    </section>
+    </Sheet>
   )
 }
