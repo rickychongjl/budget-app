@@ -56,6 +56,7 @@ These keep the PWA a clean foundation for the rewrite.
 | Tab bar (`shell/AppShell.tsx`): Home, Activity, Add, Cycles, Settings | `TabView`. Add is not a tab: a floating button over the tab bar (or a toolbar `+`) that presents the Add sheet. |
 | Push and pop (`navigation/transition.ts`, View Transitions, `PushLink`, `useAppNavigate`) | `NavigationLink` and `navigationDestination`. The slide, the edge back-swipe and the title animation come for free. |
 | Back button in `Screen` | The system back button. |
+| Edge swipe back (`shell/useEdgeSwipe.ts`, rules in `navigation/edgeSwipe.ts`) | Free: `NavigationStack`'s interactive pop, with the previous screen drawn underneath. Drop the PWA code. |
 | Tap the tab you are on: scroll to top, or pop to root (`navigation/routes.ts` `tabTapAction`) | The system's own `TabView` behaviour. |
 | Per-screen scroll memory (`shell/useScrollMemory.ts`) | Free: each `NavigationStack` keeps its views alive. |
 | Sheet (`ui/Sheet.tsx`), exit held back by `motion/useExit.ts` | `.sheet(isPresented:)` with `.presentationDetents([.large])` and `.presentationDragIndicator(.visible)`. Dismissal animation and drag are built in. |

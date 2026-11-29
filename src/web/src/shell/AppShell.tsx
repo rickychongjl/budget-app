@@ -10,6 +10,7 @@ import { countWaiting, useOutbox } from '../offline/useOutbox'
 import { BrandMark } from '../ui/BrandMark'
 import styles from './AppShell.module.css'
 import { ConnectivityBanner } from './ConnectivityBanner'
+import { useEdgeSwipe } from './useEdgeSwipe'
 import { useScrollMemory } from './useScrollMemory'
 
 const tabClass = ({ isActive }: { isActive: boolean }) => (isActive ? `${styles.tab} ${styles.active}` : styles.tab)
@@ -25,6 +26,9 @@ export function AppShell() {
   const location = useLocation()
   const navigate = useNavigate()
   useScrollMemory(scroller)
+  const { enabled: swipeBack, ...edge } = useEdgeSwipe(scroller, placeOf(location.pathname, location.search).depth, () =>
+    void navigate(-1),
+  )
 
   // Tapping the tab that is showing. Switching tabs is the link's own job.
   const tapTab = (tab: Tab, root: string) => (event: MouseEvent) => {
@@ -45,6 +49,8 @@ export function AppShell() {
       <main ref={scroller} className={styles.scroll}>
         <Outlet />
       </main>
+      {/* The strip a swipe back starts from, over the screen's leading edge. Decorative: the back button is the named way. */}
+      {swipeBack && <div aria-hidden="true" className={styles.edge} {...edge} />}
 
       <nav aria-label="Main" className={styles.tabBar}>
         {/* NavLink sets aria-current="page" on the active tab. */}

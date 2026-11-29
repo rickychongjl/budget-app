@@ -127,7 +127,7 @@ One display-size number per screen. Headings are sentence case. No all-caps exce
 - **Spacing scale (4px base):** `--space-1` 4, `--space-2` 8, `--space-3` 12, `--space-4` 16, `--space-5` 20, `--space-6` 24, `--space-8` 32, `--space-12` 48.
 - Screen side gutter: 16. Gap between cards: 12. Card padding: 16. Gap between sections: 24.
 - **Radius:** `--radius-sm` 8 (inputs, chips, keypad keys), `--radius-md` 12 (cards, buttons), `--radius-lg` 20 (top corners of sheets), `--radius-full` (pills, progress bars, icon chips).
-- **Elevation:** cards have a 1px `--color-border` and no shadow. Only things that float get a shadow: sheets, dialogs and toasts use `--shadow-float` (`0 8px 32px rgba(15,23,42,0.16)` light, `0 8px 32px rgba(0,0,0,0.5)` dark).
+- **Elevation:** cards have a 1px `--color-border` and no shadow. Only things that float get a shadow: sheets, dialogs, toasts and a screen being swiped back use `--shadow-float` (`0 8px 32px rgba(15,23,42,0.16)` light, `0 8px 32px rgba(0,0,0,0.5)` dark).
 - **Z-order:** content 0, tab bar 10, toast 20, scrim 30, sheet and dialog 40.
 
 ## 6. Layout
@@ -182,6 +182,8 @@ Every interactive element is at least 44x44px (48px preferred) with at least 8px
 **States, for every control.** Pressed (section 7), focused (the ring above), selected and disabled must each be distinguishable in both themes. Disabled: the native `disabled` attribute (or `aria-disabled` with the action blocked), 40% opacity, no press feedback. Selected state is announced, not only drawn: the active tab has `aria-current="page"`, segmented controls are a `radiogroup`, and a toggle — the category pin — uses `aria-pressed`. Use real `<button>`, `<a>` and `<input>` elements; never a clickable `<div>`. Focus order follows visual order.
 
 **Gestures.** One gesture per region. A sheet is dragged by its handle and header only, so dragging never fights the sheet's own scrolling. No swipe actions on list rows (edit and delete are reached by tapping the row), which also keeps the phone's edge back-swipe free. Every drag has a button alternative.
+
+**Edge swipe back.** On a pushed screen in the installed app, a swipe from the leading 24px drags the screen right with the finger, carrying `--shadow-float` on its leading edge while it is lifted. Released past a third of the width, or on a flick, it finishes the pop from where the finger let go (`--dur-base`); otherwise it springs back. It is installed-only, because in a Safari tab the browser's own edge swipe already goes back. Unlike iOS, the screen underneath is not drawn until the pop starts; the background shows through while dragging. The back button stays.
 
 **App shell.** Top bar (56px plus top inset): the app mark then the screen title on the left, at most one action on the right. Scrolling content. Bottom tab bar. A tab's root screen (Home, Activity, Cycles, Settings) opens with a large title in `--text-display` under a bar that holds only the mark; as the content scrolls, the large title scrolls away and the screen title fades into the bar, with a hairline `--color-border` under the bar once content is beneath it. Pushed screens use the compact bar from the start.
 

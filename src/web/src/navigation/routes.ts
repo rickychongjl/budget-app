@@ -9,7 +9,8 @@ export type Place = { tab: Tab; depth: number }
 
 // A drill-in (a row, a card) is a push and Back is a pop, as in a NavigationStack. Changing tabs, or a filter within a
 // screen, is neither: it swaps in place.
-export type Direction = 'push' | 'pop' | 'none'
+// 'swipe' is a pop that finishes an edge swipe the finger already started (shell/useEdgeSwipe.ts).
+export type Direction = 'push' | 'pop' | 'swipe' | 'none'
 
 // pathname and search, as React Router's location gives them ("/cycles/abc", "?cycle=1").
 export function placeOf(pathname: string, search = ''): Place {

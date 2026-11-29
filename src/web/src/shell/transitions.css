@@ -65,3 +65,36 @@
     transform: translateX(-25%);
   }
 }
+
+/* Finishing an edge swipe back (shell/useEdgeSwipe.ts): the finger has already moved the old screen --swipe-from to the
+   right, so the pop carries on from there rather than starting again. The group holds still; the two snapshots do the
+   moving, the one underneath catching up from where the drag left it. */
+:root[data-nav='swipe']::view-transition-group(screen) {
+  animation: none;
+}
+
+:root[data-nav='swipe']::view-transition-old(screen) {
+  z-index: 1;
+  animation-name: nav-swipe-out;
+  animation-duration: var(--dur-base);
+}
+
+:root[data-nav='swipe']::view-transition-new(screen) {
+  animation-name: nav-swipe-in;
+  animation-duration: var(--dur-base);
+}
+
+@keyframes nav-swipe-out {
+  from {
+    transform: translateX(var(--swipe-from, 0px));
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes nav-swipe-in {
+  from {
+    transform: translateX(-25%);
+  }
+}
