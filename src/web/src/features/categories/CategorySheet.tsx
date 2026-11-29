@@ -169,17 +169,7 @@ export function CategorySheet({ cycleId, rows, editing, preset, onClose: onClose
         {/* Debit or credit is fixed for the life of the category, so it is only asked when adding. */}
         {!editing && <SegmentedControl label="Type" options={TYPES} value={type} onChange={setType} />}
 
-        <Field ref={nameField} label="Name" value={name} maxLength={60} error={errors.name} onChange={(event) => setName(event.target.value)} />
-        <Field
-          ref={budgetField}
-          label="Budget"
-          inputMode="decimal"
-          value={budget}
-          error={errors.budget}
-          hint={type === 'Debit' ? 'The most you plan to spend this cycle.' : 'What you expect to receive this cycle.'}
-          onChange={(event) => setBudget(event.target.value)}
-        />
-
+        {/* How it is spent shapes what the budget means, so it is asked before the name and the budget. */}
         {type === 'Debit' && (
           <div className={styles.group}>
             {/* Drawn as well as announced: the segments alone ("In one go") do not say what is being asked. */}
@@ -196,13 +186,24 @@ export function CategorySheet({ cycleId, rows, editing, preset, onClose: onClose
 
         {type === 'Debit' && spent === 'once' && (
           <div className={styles.group}>
-            {/* A toggle like Favourite: the label stays, the pressed state changes (MASTER 9). */}
+            {/* A toggle: the label stays, the pressed state changes (MASTER 9). */}
             <Button variant="secondary" icon={CalendarCheck} aria-pressed={autoPay} onClick={() => setAutoPay(!autoPay)}>
               Mark as paid when a new cycle starts
             </Button>
             <p className={styles.hint}>Adds the full budget as paid on the first day of each new cycle. Edit it if the bill differs.</p>
           </div>
         )}
+
+        <Field ref={nameField} label="Name" value={name} maxLength={60} error={errors.name} onChange={(event) => setName(event.target.value)} />
+        <Field
+          ref={budgetField}
+          label="Budget"
+          inputMode="decimal"
+          value={budget}
+          error={errors.budget}
+          hint={type === 'Debit' ? 'The most you plan to spend this cycle.' : 'What you expect to receive this cycle.'}
+          onChange={(event) => setBudget(event.target.value)}
+        />
 
         <fieldset className={styles.group}>
           <legend className={styles.legend}>Colour</legend>

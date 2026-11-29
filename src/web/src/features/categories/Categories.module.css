@@ -220,7 +220,7 @@
 }
 
 .star[aria-pressed='true'] {
-  color: var(--cat-ochre);
+  color: var(--color-favourite);
 }
 
 .star[aria-pressed='true'] svg {

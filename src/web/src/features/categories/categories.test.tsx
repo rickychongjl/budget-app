@@ -321,6 +321,16 @@ describe('adding and removing need a connection', () => {
     expect(await queued()).toEqual([])
   })
 
+  test('how it is spent is asked before the name and the budget', async () => {
+    await renderScreen()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add category' }))
+    const sheet = within(await screen.findByRole('dialog', { name: 'Add category' }))
+    const spent = sheet.getByRole('radiogroup', { name: 'How is it spent?' })
+    expect(spent.compareDocumentPosition(sheet.getByLabelText('Name')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(spent.compareDocumentPosition(sheet.getByLabelText('Budget')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   test('a new spending category says how it is spent, over the cycle unless told otherwise', async () => {
     let body: unknown
     server.use(http.post('/api/cycles/cur/categories', async ({ request }) => {
