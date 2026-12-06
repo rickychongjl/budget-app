@@ -7,8 +7,9 @@ description: Pick up a task from Ricky's Notion task database by its Task ID (BG
 
 Takes one task from the Notion database named in `.env.example` (the one `/create-task` writes to)
 through to a **draft** pull request. It never marks the PR ready and never runs `/pr-review`: that
-skill does not run on drafts, and Ricky marks the PR ready when he wants the first pass. `$ARGUMENTS` is the task: a Task ID such
-as `BGT-12` (or just `12`), or the task page's Notion link.
+skill does not run on drafts, and Ricky marks the PR ready when he wants the first pass.
+`$ARGUMENTS` is the task: a Task ID such as `BGT-12` (or just `12`), or the task page's Notion
+link.
 
 This skill is the "work from a task" part of the review loop in `AGENTS.md` and
 `docs/review/README.md`. Everything in `AGENTS.md` still applies while you work: TDD, the UI rules,
