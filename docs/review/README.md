@@ -72,7 +72,7 @@ quality together, and read four-week trends, since one person's weekly numbers a
 | File | Holds |
 |---|---|
 | `/REVIEW.md` | Judgement rules and risk tiers for the AI reviewer, read from `main` |
-| `/.claude/skills/create-task/`, `implement-task/` | Log a task in Notion; take one through to a reviewed PR |
+| `/.claude/skills/create-task/`, `/.claude/skills/implement-task/` | Log a task in Notion; take one through to a reviewed PR |
 | `/.claude/skills/pr-review/` | The AI first pass |
 | `/AGENTS.md` | How the app works and is verified |
 | `/.github/CODEOWNERS` | High-risk paths |
