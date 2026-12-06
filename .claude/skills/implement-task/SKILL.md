@@ -1,12 +1,13 @@
 ---
 name: implement-task
-description: Pick up a task from Ricky's Notion task database by its Task ID (BGT-n), gather context, write a plan, ask about anything unclear, then build it and open a reviewed PR. Use when Ricky says /implement-task or asks to work on a BGT task.
+description: Pick up a task from Ricky's Notion task database by its Task ID (BGT-n), gather context, write a plan, ask about anything unclear, then build it and open a draft PR. Use when Ricky says /implement-task or asks to work on a BGT task.
 ---
 
 # Implement a task
 
 Takes one task from the Notion database named in `.env.example` (the one `/create-task` writes to)
-through to a pull request that has had its AI first pass. `$ARGUMENTS` is the task: a Task ID such
+through to a **draft** pull request. It never marks the PR ready and never runs `/pr-review`: that
+skill does not run on drafts, and Ricky marks the PR ready when he wants the first pass. `$ARGUMENTS` is the task: a Task ID such
 as `BGT-12` (or just `12`), or the task page's Notion link.
 
 This skill is the "work from a task" part of the review loop in `AGENTS.md` and
@@ -27,7 +28,7 @@ one short message that says what is missing and how to fix it.
    shown, and that Status has the options Backlog, In Progress, Review and Done. Name any that
    does not. These are IDs and names, not secrets; never put a Notion token in `.env.example`.
 3. **GitHub is reachable.** `gh api repos/rickychongjl/budget-app` answers. Without it the work
-   can still be done, but say at the start that you cannot open the PR or run `/pr-review`.
+   can still be done, but say at the start that you cannot open the PR.
 4. **The working tree is clean.** `git status` shows no uncommitted changes. If it does, ask
    Ricky what to do with them; never stash or discard them yourself.
 
@@ -139,21 +140,22 @@ Answers that change the task go in the plan you carry into the PR, not back into
    work MASTER section 14. Keep the commands and the end of their output for the PR. A test that
    cannot run here (Docker, a sandbox refusal) is reported as not run, never as passed.
 
-## 7. Open the PR and run the first pass
+## 7. Open the draft PR
 
-1. Push the branch and open the PR against `main` with the title `BGT-<n>: <task name>`.
+1. Push the branch and open the PR against `main` **as a draft** (`-F draft=true` on
+   `gh api repos/rickychongjl/budget-app/pulls`), with the title `BGT-<n>: <task name>`.
    Fill in `.github/pull_request_template.md`: under Task, the Notion link and Task ID; under
    "What changed and why", the goal and anything you changed from the plan; tick the risk tier;
    paste the evidence. Add any answers Ricky gave in step 5.
-2. Run `/pr-review <PR number>`. Fix every Important finding, push, and run it again until there
-   are none, or explain in the PR why one stands.
+2. Wait for CI on the draft and fix anything red before handing over.
 3. Set `<NOTION_PROP_STATUS>` to **Review**, and add a page comment with `notion-create-comment`:
-   the PR link and its `risk:*` tier.
+   the PR link, that it is a draft, and the tier you ticked.
 
-Never set Status to **Done** and never merge: Ricky reviews by tier and merges, and Done follows
-the merge.
+Do not run `/pr-review`, do not mark the PR ready for review, never set Status to **Done** and
+never merge. Ricky marks the PR ready, `/pr-review` runs then, and Done follows the merge.
 
 ## 8. Report
 
-Reply in a few lines: the PR link, the tier, what `/pr-review` found and what you fixed, anything
-not run or left open, and any follow-up tasks you offered to log.
+Reply in a few lines: the draft PR link, the tier you ticked, CI's state, anything not run or left
+open, and any follow-up tasks you offered to log. Say that `/pr-review` runs once he marks it
+ready.

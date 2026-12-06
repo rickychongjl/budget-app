@@ -11,8 +11,9 @@ a check. Ricky merges every change and owns it; AI review never merges.
    `task-template.md` asks for (goal, scope, acceptance criteria, risk tier) before any code.
 2. **Write and verify:** build, tests and lint pass locally (commands in `AGENTS.md`).
 3. **Open a small PR with evidence:** the PR template asks for the task link, tier and test output.
-4. **CI and the AI first pass:** CI must be green. The agent that wrote the change (or Ricky) runs
-   `/pr-review <PR number>`, which follows `REVIEW.md` from `main`, posts its findings as a PR
+4. **CI and the AI first pass:** CI must be green. `/implement-task` opens PRs as drafts; once a
+   PR is marked ready for review, the agent that wrote the change (or Ricky) runs
+   `/pr-review <PR number>` (never on a draft), which follows `REVIEW.md` from `main`, posts its findings as a PR
    comment and sets a `risk:*` label (see "AI first pass" below).
 5. **Ricky reviews by tier** (`REVIEW.md`): a glance for low, intent and tests for medium, every
    line plus `/security-review` for high. Then Ricky merges.
@@ -72,7 +73,7 @@ quality together, and read four-week trends, since one person's weekly numbers a
 | File | Holds |
 |---|---|
 | `/REVIEW.md` | Judgement rules and risk tiers for the AI reviewer, read from `main` |
-| `/.claude/skills/create-task/`, `/.claude/skills/implement-task/` | Log a task in Notion; take one through to a reviewed PR |
+| `/.claude/skills/create-task/`, `/.claude/skills/implement-task/` | Log a task in Notion; take one through to a draft PR |
 | `/.claude/skills/pr-review/` | The AI first pass |
 | `/AGENTS.md` | How the app works and is verified |
 | `/.github/CODEOWNERS` | High-risk paths |
