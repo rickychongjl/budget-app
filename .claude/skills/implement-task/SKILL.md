@@ -162,10 +162,9 @@ Never edit the Notion page body.
    the PR link, that it is a draft, and the tier you ticked.
 
 Do not run `/pr-review`, do not mark the PR ready for review, never set Status to **Done** and
-never merge. Ricky marks the PR ready, `/pr-review` runs then, and Done follows the merge.
+never merge. Review is a later stage outside this skill: it starts when Ricky marks the PR ready.
 
 ## 8. Report
 
 Reply in a few lines: the draft PR link, the tier you ticked, CI's state, anything not run or left
-open, and any follow-up tasks you offered to log. Say that `/pr-review` runs once he marks it
-ready.
+open, and any follow-up tasks you offered to log.
