@@ -17,8 +17,8 @@ that says what is missing and how to fix it. Do not create a task with missing p
 1. **The Asana connector is connected.** Its tools (`create_tasks`, `get_project`) are in your
    tool list, loading them with tool search if they are deferred, and `get_project` answers for
    `ASANA_PROJECT_GID`. If not: "Connect the Asana connector, then run this again."
-2. **The project and property GIDs are set.** Read `.env.example` at the repo root. Every key
-   under the `# Asana` heading must have a value except those marked optional below. Name each
+2. **The project and property GIDs are set.** Read `.env.example` at the repo root. Every key in
+   the table below must have a value, except those marked optional. Name each
    empty key. GIDs are not secrets, which is why they live in the committed `.env.example`; never
    put an Asana token or any other secret there.
 3. **The template is present.** `template.md` exists beside this file and holds the five
