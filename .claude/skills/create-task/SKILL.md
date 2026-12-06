@@ -59,7 +59,8 @@ as written otherwise: each heading is a bold H2, its content on the next line, a
 even when a section does not apply: write "N/A" under it (for example, Steps to reproduce on a
 Feature). Write plain, specific sentences; put steps to reproduce as a numbered list.
 
-The body is Notion-flavored Markdown: escape a literal `<` in content as `\<`.
+The body is Notion-flavored Markdown: escape a literal `<` in content as `\<`, and put file paths
+and code in backticks, or Notion turns a name like `template.md` into a link to a website.
 
 ## 4. Confirm, then create
 
