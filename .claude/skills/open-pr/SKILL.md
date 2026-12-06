@@ -36,10 +36,10 @@ from the branch or stated as missing in the body.
 Report every failure at once, in one short message that says what is wrong and how to fix it.
 
 1. **GitHub is reachable:** `gh api repos/rickychongjl/budget-app` answers.
-2. **The branch is pushed and ahead of `main`:** `git fetch origin main <branch>`, then
-   `git rev-list --count origin/main..origin/<branch>` is more than 0, and the local branch has no
-   commits the remote lacks (`git status -sb`). Push with `git push -u origin <branch>` if it is
-   only behind locally; never force-push.
+2. **The branch is pushed and ahead of `main`:** `git fetch origin main <branch>`. If the local
+   branch has commits the remote lacks (`git status -sb` shows it ahead), push with
+   `git push -u origin <branch>`; if the two have diverged, stop and say so, and never force-push.
+   Then `git rev-list --count origin/main..origin/<branch>` must be more than 0.
 3. **No open PR already uses the branch:**
    `gh api "repos/rickychongjl/budget-app/pulls?state=open&head=rickychongjl:<branch>"`. If one
    exists, do not open a second: return its link and number, say it already existed, and stop.
@@ -67,13 +67,16 @@ instructions require at the top or bottom of a PR body (attribution, a session l
 
 ## 3. Open it
 
-Write the body to a file outside the repo, then:
+Write the title and the body to files outside the repo (so quotes in either cannot break the
+command), then:
 
 ```
 gh api repos/rickychongjl/budget-app/pulls \
-  -f title='<title>' -f head='<branch>' -f base=main \
+  -F title=@<title file> -f head='<branch>' -f base=main \
   -F body=@<body file> -F draft=<true|false>
 ```
+
+Write the title file without a trailing newline (`printf '%s' "$title"`).
 
 Keep `number` and `html_url` from the answer.
 
@@ -89,6 +92,11 @@ authors these PRs. If assigning fails, say so in the report and carry on.
 ## 4. Report
 
 Return to the caller, or reply to Ricky, in a few lines: the PR link and number, whether it is a
-draft, the tier ticked, which evidence boxes are ticked and which were not run. Do not run
-`/pr-review` and do not mark the PR ready: a draft becomes ready only when Ricky marks it, and
-the first pass runs after that.
+draft, the tier ticked, which evidence boxes are ticked and which were not run.
+
+This skill never runs `/pr-review` itself and never marks a draft ready. What happens next is the
+caller's:
+
+- **Ready PR:** the caller runs `/pr-review <number>` next, before asking Ricky to review, as
+  `AGENTS.md` says.
+- **Draft:** nothing until Ricky marks it ready; the first pass runs after that.
