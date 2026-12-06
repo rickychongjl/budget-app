@@ -1,0 +1,2 @@
+week_ending,window_days,merged_prs,median_hours_to_merge,median_lines_changed,prs_with_a_review,revert_commits,review_miss_issues,notes
+2026-12-06,28,20,0.13,647,1,0,0,baseline before the review workflow (PRs merged 2026-11-08 to 2026-12-06)

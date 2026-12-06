@@ -1,0 +1,23 @@
+# High-risk paths (risk:high in REVIEW.md). Keep the two lists in step.
+# With one maintainer this names who must read these changes line by line; it only blocks a merge
+# once branch protection requires code owner review.
+
+/src/Budget.Api/Auth/                   @rickychongjl
+/src/Budget.Api/RateLimiting/           @rickychongjl
+/src/Budget.Api/Hosting/                @rickychongjl
+/src/Budget.Api/Program.cs              @rickychongjl
+/src/Budget.Infrastructure/Persistence/ @rickychongjl
+/src/Budget.Infrastructure/Migrations/  @rickychongjl
+/src/Budget.Domain/                     @rickychongjl
+/src/Budget.Jobs/                       @rickychongjl
+/src/web/src/api/client.ts              @rickychongjl
+/src/web/src/offline/                   @rickychongjl
+/src/web/src/pwa/                       @rickychongjl
+/src/web/vite.config.ts                 @rickychongjl
+/.github/                               @rickychongjl
+/infra/                                 @rickychongjl
+Dockerfile                              @rickychongjl
+/docker-compose.yml                     @rickychongjl
+/REVIEW.md                              @rickychongjl
+/AGENTS.md                              @rickychongjl
+/.claude/skills/                        @rickychongjl
