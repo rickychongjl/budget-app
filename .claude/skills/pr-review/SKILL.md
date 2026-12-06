@@ -12,7 +12,10 @@ Ricky reviews by tier and merges.
 
 **Target:** `$ARGUMENTS` is a PR number, or empty for the current branch. With a PR number, use
 its head branch (`gh api repos/rickychongjl/budget-app/pulls/<n>` gives `head.ref`, `base.ref`,
-title and body).
+title, body and `draft`).
+
+**Never review a draft.** If `draft` is true, stop before step 1: post nothing, set no label, and
+say in one line that the PR is a draft and the first pass runs once it is marked ready for review.
 
 ## 1. Load the rules from the base branch, not the working tree
 
