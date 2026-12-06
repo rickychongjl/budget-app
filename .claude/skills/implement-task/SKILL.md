@@ -110,6 +110,13 @@ this shape:
 **Open questions:** <numbered, or "None">
 ```
 
+**Post the plan on the task.** Add it as a page comment with `notion-create-comment` (page_id
+the task page, `markdown` the plan), so the plan lives with the task in Notion. Comments render
+only inline formatting (bold, code, links), so keep each section on its own line and write lists
+as `1.`, `2.` text; headings and bullets show as plain text. If the plan is too long for one
+comment, split it at a section boundary into several comments, posted in order, each starting
+`Plan (1/2)`, `Plan (2/2)` and so on. Send the same plan to Ricky in your reply.
+
 ## 5. Ask, or start
 
 - **Open questions:** send the plan with the questions, all in one message, and wait for the
@@ -122,7 +129,9 @@ this shape:
 - **Too big for one PR:** propose the split and, once Ricky agrees, offer to log the rest with
   `/create-task`. Implement only the first part here.
 
-Answers that change the task go in the plan you carry into the PR, not back into the Notion body.
+Answers that change the plan go in a reply to the plan comment (`notion-create-comment` with its
+`discussion_id`), headed `Plan updated:` with what changed, and in the plan you carry into the PR.
+Never edit the Notion page body.
 
 ## 6. Do the work
 
