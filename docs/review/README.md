@@ -7,7 +7,8 @@ a check. Ricky merges every change and owns it; AI review never merges.
 
 ## The loop
 
-1. **Define the task** in Asana with `task-template.md`: goal, scope, acceptance criteria, risk tier.
+1. **Define the task** in Notion with `/create-task`. `/implement-task BGT-<n>` then writes the plan
+   `task-template.md` asks for (goal, scope, acceptance criteria, risk tier) before any code.
 2. **Write and verify:** build, tests and lint pass locally (commands in `AGENTS.md`).
 3. **Open a small PR with evidence:** the PR template asks for the task link, tier and test output.
 4. **CI and the AI first pass:** CI must be green. The agent that wrote the change (or Ricky) runs
@@ -71,6 +72,7 @@ quality together, and read four-week trends, since one person's weekly numbers a
 | File | Holds |
 |---|---|
 | `/REVIEW.md` | Judgement rules and risk tiers for the AI reviewer, read from `main` |
+| `/.claude/skills/create-task/`, `implement-task/` | Log a task in Notion; take one through to a reviewed PR |
 | `/.claude/skills/pr-review/` | The AI first pass |
 | `/AGENTS.md` | How the app works and is verified |
 | `/.github/CODEOWNERS` | High-risk paths |

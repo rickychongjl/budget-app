@@ -1,6 +1,6 @@
 ## Task
 
-<!-- Link the Asana task (or say "no task" and why). One task, one PR. -->
+<!-- Link the Notion task with its ID, BGT-n (or say "no task" and why). One task, one PR. -->
 
 ## What changed and why
 

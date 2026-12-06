@@ -1,6 +1,7 @@
 # Task template
 
-Paste this into the Asana task before an agent starts. Enough detail that two people would build
+What a task must state before an agent starts. `/implement-task` writes it as its plan from the
+Notion task, and asks about any part the task leaves open. Enough detail that two people would build
 roughly the same thing, without prescribing the code. Low-risk tasks can be a line per heading;
 high-risk ones need more.
 

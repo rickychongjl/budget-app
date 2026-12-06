@@ -205,6 +205,9 @@ Full loop in `docs/review/README.md`; the reviewer's rules and risk tiers are in
 
 - Work from a task that states goal, scope, acceptance criteria and risk tier
   (`docs/review/task-template.md`). If it is unclear, stop and ask rather than guess.
+- Tasks live in the Notion "Budget app tasks" database: `/create-task` logs one, and
+  `/implement-task BGT-<n>` (`.claude/skills/implement-task/`) reads it, plans, asks, builds it,
+  opens the PR and runs `/pr-review`, moving Status to In Progress and then Review.
 - One task, one small PR (aim for under about 400 changed lines). Split larger work.
 - Before opening a PR, run the build, tests and lint for what you touched, and fill in the PR
   template with the task link, the tier and that output. No evidence, no review.
