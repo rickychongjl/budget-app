@@ -199,6 +199,22 @@ Also fixed: offline-first PWA (Dexie + `POST /api/sync`, replays idempotent via 
 - Health: `/health` is liveness and must not touch the DB; `/health/ready` pings the DB and is for dashboards only.
 - New behaviour needs a test in the lowest tier that can express it.
 
+## Review workflow
+
+Full loop in `docs/review/README.md`; the reviewer's rules and risk tiers are in `REVIEW.md`.
+
+- Work from a task that states goal, scope, acceptance criteria and risk tier
+  (`docs/review/task-template.md`). If it is unclear, stop and ask rather than guess.
+- One task, one small PR (aim for under about 400 changed lines). Split larger work.
+- Before opening a PR, run the build, tests and lint for what you touched, and fill in the PR
+  template with the task link, the tier and that output. No evidence, no review.
+- After opening a PR, run `/pr-review <PR number>` (`.claude/skills/pr-review/`) before asking
+  Ricky to review. It posts findings and a `risk:*` label; fix the Important ones first.
+- Never change an assertion to match new output without saying why in the PR.
+- `REVIEW.md` changes go in their own PR, merged before the PR that relies on them.
+- A PR that fixes something review missed gets the `review-miss` label and a row in
+  `docs/review/misses.md`.
+
 ## Agent operation notes
 
 Measured on this repo (Windows, a confined sandbox). They are written down because each failure

@@ -488,8 +488,9 @@ tests/e2e/blob-report/
 tests/e2e/.last-run.json
 
 # Agent scratch. A Claude Code worktree under here is a full second copy of the
-# repo including node_modules, so it must never be committed.
-.claude/
+# repo including node_modules, so it must never be committed. Repo skills are the exception.
+.claude/*
+!.claude/skills/
 
 # Caches a confined build needs inside the repo (DOTNET_CLI_HOME, npm_config_cache).
 .cache/

@@ -1,0 +1,87 @@
+# Code review workflow
+
+How changes get reviewed in this repo, adapted from Ricky's
+[Code review for AI-assisted development](https://claude.ai/artifact/DW1jK66vCBSK31tKgsMiXJ).
+Human review time is spent by risk, the AI reviewer gets the repo's rules, and every miss becomes
+a check. Ricky merges every change and owns it; AI review never merges.
+
+## The loop
+
+1. **Define the task** in Asana with `task-template.md`: goal, scope, acceptance criteria, risk tier.
+2. **Write and verify:** build, tests and lint pass locally (commands in `AGENTS.md`).
+3. **Open a small PR with evidence:** the PR template asks for the task link, tier and test output.
+4. **CI and the AI first pass:** CI must be green. The agent that wrote the change (or Ricky) runs
+   `/pr-review <PR number>`, which follows `REVIEW.md` from `main`, posts its findings as a PR
+   comment and sets a `risk:*` label (see "AI first pass" below).
+5. **Ricky reviews by tier** (`REVIEW.md`): a glance for low, intent and tests for medium, every
+   line plus `/security-review` for high. Then Ricky merges.
+6. **Capture misses:** a revert, a bug found later or a repeated comment gets the `review-miss`
+   label and a row in `misses.md`.
+7. **Weekly (about 15 minutes):** run the commands below, group what they find, and confirm it.
+8. **Add checks:** turn each miss into the strongest check that would have caught it.
+
+## AI first pass
+
+The reviewer is the repo skill `.claude/skills/pr-review/SKILL.md`, run from a Claude Code session
+with `/pr-review <PR number>` (or with no number for the current branch). It reads `REVIEW.md` and
+`AGENTS.md` from the base branch with `git show`, so a PR cannot change the rules it is reviewed
+by. It needs no secret and costs nothing in CI, but it runs only when someone asks: `AGENTS.md`
+tells agents to run it before handing a PR to Ricky.
+
+If reviews start getting skipped, move to a GitHub Action on every PR (needs a
+`CLAUDE_CODE_OAUTH_TOKEN` secret) or the managed Claude Code Review (Team or Enterprise plan).
+Both read the same `REVIEW.md`.
+
+## Turning a miss into a check
+
+| Why it was missed | Fix |
+|---|---|
+| Behaviour was wrong | Unit or integration test in the lowest tier that can express it |
+| A pattern that must never happen | Analyzer, architecture test or CI script |
+| Needs judgement | A line in `REVIEW.md` (its own PR, merged first) |
+| The AI did not know how the app works | A rule in `AGENTS.md`, or a module skill under `.claude/skills/` |
+| Requirement never written down | `task-template.md`, `docs/solution-design.md` or `docs/user-stories.md` |
+
+Add an eval case under `eval-cases/` for judgement misses.
+
+## Weekly commands
+
+From the repo root, with `gh` signed in. Change the date each week.
+
+```
+git fetch origin
+git log origin/main --since="7 days ago" -i --grep="revert" --format="%h %ad %s%n%b" --date=short
+gh api "repos/rickychongjl/budget-app/pulls/comments?since=2026-11-29T00:00:00Z&per_page=100" --jq '.[] | {user: .user.login, path, body, url: .html_url}'
+gh api "repos/rickychongjl/budget-app/issues?labels=review-miss&state=all&since=2026-11-29T00:00:00Z" --jq '.[] | {number, title, url: .html_url}'
+```
+
+The log misses quiet undos and fix-forwards, and the comments call returns inline comments only.
+Ask an agent to group comments that share a problem across two or more PRs, then confirm them.
+Add a row to `metrics.csv` each week.
+
+## Measuring it
+
+`metrics.csv` holds one row a week. The first row is the baseline taken before this workflow
+(PRs merged 2026-11-08 to 2026-12-06): 20 merged PRs, median 8 minutes from open to merge, median
+647 changed lines, 1 PR with any review, no reverts. Compare after a two-week trial. Read speed and
+quality together, and read four-week trends, since one person's weekly numbers are noisy.
+
+## Files
+
+| File | Holds |
+|---|---|
+| `/REVIEW.md` | Judgement rules and risk tiers for the AI reviewer, read from `main` |
+| `/.claude/skills/pr-review/` | The AI first pass |
+| `/AGENTS.md` | How the app works and is verified |
+| `/.github/CODEOWNERS` | High-risk paths |
+| `/.github/pull_request_template.md` | The evidence every PR shows |
+| `task-template.md` | What a task states before an agent starts |
+| `misses.md` | Date, source, miss, cause, check |
+| `eval-cases/` | Bad diffs and the finding expected |
+| `metrics.csv` | Weekly numbers and the baseline |
+
+## Not set up yet
+
+- Module skills (hub and spoke under `.claude/skills/`): add them when misses show the reviewer
+  lacks context, starting with the areas that churn most (offline sync and cycles).
+- A weekly GitHub Action that appends to `metrics.csv`, and an eval runner.
