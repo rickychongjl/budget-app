@@ -210,6 +210,8 @@ Full loop in `docs/review/README.md`; the reviewer's rules and risk tiers are in
   and opens a **draft** PR, moving Status to In Progress and then Review. It does not run
   `/pr-review`: Ricky marks the PR ready first.
 - One task, one small PR (aim for under about 400 changed lines). Split larger work.
+- Open every PR with `/open-pr` (`.claude/skills/open-pr/`), draft or ready: it fills in the PR
+  template, opens against `main` and assigns Ricky, so PRs look the same whoever opens them.
 - Before opening a PR, run the build, tests and lint for what you touched, and fill in the PR
   template with the task link, the tier and that output. No evidence, no review.
 - Once a PR is ready for review (not a draft), run `/pr-review <PR number>`

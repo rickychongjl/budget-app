@@ -152,11 +152,11 @@ Never edit the Notion page body.
 
 ## 7. Open the draft PR
 
-1. Push the branch and open the PR against `main` **as a draft** (`-F draft=true` on
-   `gh api repos/rickychongjl/budget-app/pulls`), with the title `BGT-<n>: <task name>`.
-   Fill in `.github/pull_request_template.md`: under Task, the Notion link and Task ID; under
-   "What changed and why", the goal and anything you changed from the plan; tick the risk tier;
-   paste the evidence. Add any answers Ricky gave in step 5.
+1. Push the branch and open the PR with `/open-pr` (`.claude/skills/open-pr/`), **draft set**.
+   Pass it the title `BGT-<n>: <task name>`, the Notion link and Task ID, the goal and anything
+   you changed from the plan, the plan's risk tier, the evidence from step 6, and any answers
+   Ricky gave in step 5 as notes. It fills in the PR template, opens the PR against `main`,
+   assigns Ricky and returns the link.
 2. Wait for CI on the draft and fix anything red before handing over.
 3. Set `<NOTION_PROP_STATUS>` to **Review**, and add a page comment with `notion-create-comment`:
    the PR link, that it is a draft, and the tier you ticked.
