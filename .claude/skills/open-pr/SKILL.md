@@ -92,11 +92,10 @@ authors these PRs. If assigning fails, say so in the report and carry on.
 
 ## 4. Run the first pass
 
-Ricky asked for this to be the default (2026-12-08), so running it needs no further go.
-
 - **Ready PR, review on:** run `/pr-review <number>` (`.claude/skills/pr-review/`) and follow it
-  in full: it posts its findings as a PR comment and sets the `risk:*` label. Fixing what it finds
-  is the caller's job, Important ones first.
+  in full: it posts its findings as a PR comment and sets the `risk:*` label. The caller then
+  fixes what it finds, Important ones first, as `AGENTS.md` says. If a permission check refuses to
+  run it, ask Ricky once and say in the report that it has not run.
 - **Ready PR, `--no-review`:** skip it, and say in the report that the first pass has not run, so
   whoever asks Ricky to review runs `/pr-review <number>` first, as `AGENTS.md` says.
 - **Draft:** skip it; `/pr-review` refuses drafts. The first pass runs once Ricky marks it ready.
