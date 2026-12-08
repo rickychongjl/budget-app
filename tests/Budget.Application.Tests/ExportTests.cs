@@ -84,7 +84,7 @@ public sealed class ExportDataTests
     private static readonly DateOnly Jan1 = new(2026, 1, 1);
     private readonly FakeStore _store = new();
 
-    private ExportData Export() => new(_store, _store, _store, _store, _store, new FixedClock(Now));
+    private ExportData Export() => new(_store, _store, _store, _store, _store, _store, new FixedClock(Now));
 
     private sealed record Seeded(Cycle First, Cycle Second, Category Food, Category Pay, Transaction Lunch, Transaction Refund, Transaction Salary);
 
@@ -200,6 +200,27 @@ public sealed class ExportDataTests
     {
         await Export().Invoking(e => e.GetAsync()).Should().ThrowAsync<NotFoundException>();
     }
+
+    [Fact]
+    public async Task Goals_come_with_their_contributions_oldest_first_and_only_the_callers()
+    {
+        var stranger = _store.SignIn();
+        _store.Goals.Add(new Goal(stranger.Id, "Not mine", 100m, null, Jan1, Now));
+        var user = _store.SignIn();
+        var car = new Goal(user.Id, "Car", 9000m, Jan1.AddDays(300), Jan1.AddDays(5), Now);
+        var holiday = new Goal(user.Id, "Holiday", 3000m, null, Jan1, Now.AddHours(-1));
+        var later = car.Contribute(200m, Jan1.AddDays(9), null, Now);
+        var first = car.Contribute(500m, Jan1.AddDays(6), "bonus", Now);
+        _store.Goals.AddRange([car, holiday]);
+
+        var export = await Export().GetAsync();
+
+        export.Goals.Select(g => g.Name).Should().Equal("Holiday", "Car");
+        var exported = export.Goals[1];
+        exported.Should().BeEquivalentTo(new { car.Id, Target = 9000m, TargetDate = Jan1.AddDays(300), StartedOn = Jan1.AddDays(5), CreatedAt = Now });
+        exported.Contributions.Select(c => c.Id).Should().Equal(first.Id, later.Id);
+        exported.Contributions[0].Should().BeEquivalentTo(new { Date = Jan1.AddDays(6), Amount = 500m, Note = "bonus", CreatedAt = Now });
+    }
 }
 
 public sealed class ExportArchiveTests
@@ -225,6 +246,14 @@ public sealed class ExportArchiveTests
                     new TransactionExport(Spent, new DateOnly(2026, 1, 3), Food, "=Food", CategoryType.Debit, 12.5m, "fish, chips", At, At),
                     new TransactionExport(Guid.NewGuid(), new DateOnly(2026, 1, 4), Food, "=Food", CategoryType.Debit, -2.5m, "-refund", At, At),
                 ]),
+        ],
+        [
+            new GoalExport(Guid.NewGuid(), "=Car", 9000m, new DateOnly(2026, 12, 1), new DateOnly(2026, 1, 1), At,
+                [
+                    new GoalContributionExport(Guid.NewGuid(), new DateOnly(2026, 1, 5), 500m, "bonus, yay", At),
+                    new GoalContributionExport(Guid.NewGuid(), new DateOnly(2026, 1, 9), -50m, null, At),
+                ]),
+            new GoalExport(Guid.NewGuid(), "Rainy day", 1000m, null, new DateOnly(2026, 1, 2), At, []),
         ]);
 
     private static Dictionary<string, byte[]> Unzip(UserExport export)
@@ -251,9 +280,10 @@ public sealed class ExportArchiveTests
     }
 
     [Fact]
-    public void The_archive_holds_the_four_csvs_and_the_json()
+    public void The_archive_holds_the_csvs_and_the_json()
     {
-        Unzip(Sample()).Keys.Should().BeEquivalentTo("profile.csv", "cycles.csv", "categories.csv", "transactions.csv", "export.json");
+        Unzip(Sample()).Keys.Should().BeEquivalentTo(
+            "profile.csv", "cycles.csv", "categories.csv", "transactions.csv", "goals.csv", "goal-contributions.csv", "export.json");
         ExportArchive.EntryNames.Should().BeEquivalentTo(Unzip(Sample()).Keys);
     }
 
@@ -303,6 +333,12 @@ public sealed class ExportArchiveTests
         refund.GetProperty("note").GetString().Should().Be("-refund");
         refund.GetProperty("date").GetString().Should().Be("2026-01-04");
         cycle.GetProperty("transactions")[0].GetProperty("id").GetGuid().Should().Be(Spent);
+        var car = root.GetProperty("goals")[0];
+        car.GetProperty("name").GetString().Should().Be("=Car");
+        car.GetProperty("targetDate").GetString().Should().Be("2026-12-01");
+        car.GetProperty("saved").GetDecimal().Should().Be(450m);
+        car.GetProperty("contributions")[1].GetProperty("amount").GetDecimal().Should().Be(-50m);
+        root.GetProperty("goals")[1].GetProperty("targetDate").ValueKind.Should().Be(JsonValueKind.Null);
     }
 
     [Fact]
