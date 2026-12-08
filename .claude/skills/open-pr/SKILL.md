@@ -1,6 +1,6 @@
 ---
 name: open-pr
-description: Open a budget-app pull request against main the same way every time, as a draft or ready for review, with the PR template filled in and Ricky assigned. Use when Ricky says /open-pr, when another skill such as /implement-task opens a PR, or when any session is about to open a PR in this repo.
+description: Open a budget-app pull request against main the same way every time, as a draft or ready for review, with the PR template filled in and Ricky assigned, then run /pr-review on a ready PR unless told to skip it. Use when Ricky says /open-pr, when another skill such as /implement-task opens a PR, or when any session is about to open a PR in this repo.
 ---
 
 # Open a pull request
@@ -9,9 +9,9 @@ Opens one pull request on `rickychongjl/budget-app` against `main` and returns i
 skill or session that opens a PR in this repo goes through here, so the title, the template, the
 tier and the evidence are the same each time. `/implement-task` step 7 calls it with draft set.
 
-This skill only opens the PR. It never runs `/pr-review`, never marks a draft ready for review,
-never requests a review and never merges. Waiting for CI and updating the Notion task are the
-caller's job.
+It opens the PR and, for a ready PR, runs the `/pr-review` first pass straight after, unless the
+caller passes `--no-review`. It never marks a draft ready for review, never requests a review and
+never merges. Waiting for CI and updating the Notion task are the caller's job.
 
 ## Inputs
 
@@ -27,6 +27,7 @@ caller's job.
 | Risk tier | from the diff | Set from the paths in `REVIEW.md` on `main`; if it could be two, the higher. |
 | Evidence | none | The commands run and the end of their output, plus anything checked by hand or not run. |
 | Notes | none | Answers Ricky gave, follow-ups offered, anything else the reviewer should know. |
+| Review | on | Runs `/pr-review` after opening a ready PR (step 4). `--no-review` (or "no review") skips it. A draft is never reviewed, whatever this says. |
 
 A missing title is the only reason to stop and ask before step 1. Everything else is worked out
 from the branch or stated as missing in the body.
@@ -89,14 +90,18 @@ gh api repos/rickychongjl/budget-app/issues/<number>/assignees -X POST -f 'assig
 Do not request a review: GitHub refuses a review request to the PR's own author, and Ricky
 authors these PRs. If assigning fails, say so in the report and carry on.
 
-## 4. Report
+## 4. Run the first pass
+
+- **Ready PR, review on:** run `/pr-review <number>` (`.claude/skills/pr-review/`) and follow it
+  in full: it posts its findings as a PR comment and sets the `risk:*` label. The caller then
+  fixes what it finds, Important ones first, as `AGENTS.md` says. If a permission check refuses to
+  run it, ask Ricky once and say in the report that it has not run.
+- **Ready PR, `--no-review`:** skip it, and say in the report that the first pass has not run, so
+  whoever asks Ricky to review runs `/pr-review <number>` first, as `AGENTS.md` says.
+- **Draft:** skip it; `/pr-review` refuses drafts. The first pass runs once Ricky marks it ready.
+
+## 5. Report
 
 Return to the caller, or reply to Ricky, in a few lines: the PR link and number, whether it is a
-draft, the tier ticked, which evidence boxes are ticked and which were not run.
-
-This skill never runs `/pr-review` itself and never marks a draft ready. What happens next is the
-caller's:
-
-- **Ready PR:** the caller runs `/pr-review <number>` next, before asking Ricky to review, as
-  `AGENTS.md` says.
-- **Draft:** nothing until Ricky marks it ready; the first pass runs after that.
+draft, the tier ticked, which evidence boxes are ticked and which were not run, and the first
+pass's result (tier, count of Important findings, comment link) or why it did not run.
