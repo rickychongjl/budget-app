@@ -74,7 +74,7 @@ quality together, and read four-week trends, since one person's weekly numbers a
 |---|---|
 | `/REVIEW.md` | Judgement rules and risk tiers for the AI reviewer, read from `main` |
 | `/.claude/skills/create-task/`, `/.claude/skills/implement-task/` | Log a task in Notion; take one through to a draft PR |
-| `/.claude/skills/open-pr/` | Open a PR against `main` with the template filled in, as a draft or ready |
+| `/.claude/skills/open-pr/` | Open a PR against `main` with the template filled in, as a draft or ready; runs the first pass on a ready PR unless `--no-review` |
 | `/.claude/skills/pr-review/` | The AI first pass |
 | `/AGENTS.md` | How the app works and is verified |
 | `/.github/CODEOWNERS` | High-risk paths |

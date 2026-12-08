@@ -211,10 +211,12 @@ Full loop in `docs/review/README.md`; the reviewer's rules and risk tiers are in
   `/pr-review`: Ricky marks the PR ready first.
 - One task, one small PR (aim for under about 400 changed lines). Split larger work.
 - Open every PR with `/open-pr` (`.claude/skills/open-pr/`), draft or ready: it fills in the PR
-  template, opens against `main` and assigns Ricky, so PRs look the same whoever opens them.
+  template, opens against `main` and assigns Ricky, so PRs look the same whoever opens them. On a
+  ready PR it runs `/pr-review` straight after, unless passed `--no-review`.
 - Before opening a PR, run the build, tests and lint for what you touched, and give that output
   to `/open-pr` for the template's Evidence section. No evidence, no review.
-- Once a PR is ready for review (not a draft), run `/pr-review <PR number>`
+- Once a PR is ready for review (not a draft) and `/open-pr` has not already reviewed it (a draft
+  Ricky marked ready, or one opened with `--no-review`), run `/pr-review <PR number>`
   (`.claude/skills/pr-review/`) before asking Ricky to review. It never runs on a draft. It posts
   findings and a `risk:*` label; fix the Important ones first.
 - Never change an assertion to match new output without saying why in the PR.
