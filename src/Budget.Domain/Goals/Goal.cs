@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Budget.Domain;
 
 // A longer-term savings target that lives outside the cycles. Contributions are tracking only: they never touch
@@ -32,6 +34,7 @@ public sealed class Goal
     public IReadOnlyList<GoalContribution> Contributions => _contributions;
     public decimal Saved => _contributions.Sum(c => c.Amount);
 
+    [MemberNotNull(nameof(Name))]
     public void Edit(string name, decimal target, DateOnly? targetDate, DateTimeOffset now)
     {
         if (target <= 0m)
