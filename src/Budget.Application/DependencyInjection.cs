@@ -27,5 +27,6 @@ public static class DependencyInjection
         .AddScoped<DeleteAccount>()
         .AddScoped<RolloverCycles>()
         .AddScoped<Reports>()
+        .AddScoped<Goals>()
         .AddScoped<Cycles>();
 }
