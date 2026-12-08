@@ -4,7 +4,7 @@ namespace Budget.Application.Tests;
 
 // Every repository, the unit of work and the current user over plain lists. Tenant rows are filtered by the
 // current user like the real DbContext, so a use case that forgets whose data it is fails here too.
-internal sealed class FakeStore : ICurrentUser, IUnitOfWork, IUserRepository, ICycleRepository, ICategoryRepository, ITransactionRepository, ISubscriptionRepository
+internal sealed class FakeStore : ICurrentUser, IUnitOfWork, IUserRepository, ICycleRepository, ICategoryRepository, ITransactionRepository, ISubscriptionRepository, IGoalRepository
 {
     public List<User> Users { get; } = [];
     public List<Cycle> Cycles { get; } = [];
@@ -12,6 +12,7 @@ internal sealed class FakeStore : ICurrentUser, IUnitOfWork, IUserRepository, IC
     public List<CycleCategory> CycleCategories { get; } = [];
     public List<Transaction> Transactions { get; } = [];
     public List<Subscription> Subscriptions { get; } = [];
+    public List<Goal> Goals { get; } = [];
 
     public Guid Id { get; set; }
     public int Saves { get; private set; }
@@ -139,6 +140,11 @@ internal sealed class FakeStore : ICurrentUser, IUnitOfWork, IUserRepository, IC
         Task.FromResult(Transactions.Any(t => t.UserId == Id && t.CycleId == cycleId && t.CategoryId == categoryId));
     public void Add(Transaction transaction) => Transactions.Add(transaction);
     public void Remove(Transaction transaction) => Transactions.Remove(transaction);
+
+    Task<IReadOnlyList<Goal>> IGoalRepository.ListAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<Goal>>([.. Goals.Where(g => g.UserId == Id)]);
+    Task<Goal?> IGoalRepository.GetAsync(Guid id, CancellationToken ct) => Task.FromResult(Goals.SingleOrDefault(g => g.UserId == Id && g.Id == id));
+    public void Add(Goal goal) => Goals.Add(goal);
+    public void Remove(Goal goal) => Goals.Remove(goal);
 }
 
 internal sealed class FixedClock(DateTimeOffset utcNow) : TimeProvider
