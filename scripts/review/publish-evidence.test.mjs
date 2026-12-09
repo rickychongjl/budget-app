@@ -46,6 +46,7 @@ test('gate: no record, a stale record or a failed run all fail', () => {
   assert.equal(smokeCheck([], 'new').status, 'fail')
   assert.match(smokeCheck([mark({ sha: 'oldsha1' })], 'new').reason, /not the head commit/)
   assert.equal(smokeCheck([mark({ result: 'fail', failed: 1 })], 'new').status, 'fail')
+  assert.match(smokeCheck([mark({ result: 'fail', checked: 0 })], 'new').reason, /no Pass or Fail results/)
   assert.equal(smokeCheck([{ body: 'hi' }, mark({})], 'new').status, 'pass')
 })
 

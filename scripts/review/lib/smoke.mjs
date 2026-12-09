@@ -69,6 +69,7 @@ export function smokeCheck(comments, headSha) {
   if (latest.sha !== headSha) {
     return check('fail', `Smoke evidence is for ${latest.sha.slice(0, 7)}, not the head commit ${headSha.slice(0, 7)}. Rerun the smoke test.`)
   }
+  if (latest.checked === 0) return check('fail', 'The smoke report has no Pass or Fail results: no criterion was checked.')
   if (latest.result !== 'pass') return check('fail', `The smoke test failed: ${latest.failed} of ${latest.checked} checks.`)
   return check('pass', `Smoke test passed at ${headSha.slice(0, 7)}: ${latest.checked} checked, ${latest.notTested} not tested.`)
 }
