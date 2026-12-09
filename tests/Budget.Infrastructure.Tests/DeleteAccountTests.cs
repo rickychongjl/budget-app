@@ -14,9 +14,12 @@ public sealed class DeleteAccountTests(SqlServerFixture sql)
     {
         var cycle = TestData.Confirmed(user);
         var category = new Category(user.Id, CategoryType.Debit, TestData.Now);
+        var goal = new Goal(user.Id, "Holiday", 3000m, null, TestData.Jan1, TestData.Now);
+        goal.Contribute(100m, TestData.Jan1, null, TestData.Now);
         await using var db = sql.ContextFor(user);
         db.AddRange(cycle, category, TestData.Groceries(cycle, category), new Transaction(cycle, category.Id, 10m, TestData.Jan1, "mine", Guid.NewGuid(), TestData.Now),
-            new Subscription(user.Id, SubscriptionSource.AppStore, "txn-" + Guid.NewGuid(), SubscriptionStatus.Active, TestData.Now.AddDays(30), null, TestData.Now));
+            new Subscription(user.Id, SubscriptionSource.AppStore, "txn-" + Guid.NewGuid(), SubscriptionStatus.Active, TestData.Now.AddDays(30), null, TestData.Now),
+            goal);
         await db.SaveChangesAsync();
     }
 
@@ -54,7 +57,7 @@ public sealed class DeleteAccountTests(SqlServerFixture sql)
         await SeedAsync(bystander);
         var bystanderBefore = await TenantRowsAsync(bystander.Id);
         var userBefore = await TenantRowsAsync(user.Id);
-        userBefore.Should().ContainKeys("Cycle", "Category", "CycleCategory", "Transaction", "Subscription");
+        userBefore.Should().ContainKeys("Cycle", "Category", "CycleCategory", "Transaction", "Subscription", "Goal", "GoalContribution");
         userBefore.Values.Should().OnlyContain(n => n > 0, "otherwise this test would prove nothing for that table");
 
         await using (var db = sql.ContextFor(user))

@@ -65,6 +65,7 @@ internal sealed class FakeStore : ICurrentUser, IUnitOfWork, IUserRepository, IC
         Cycles.RemoveAll(c => c.UserId == userId && c.UserId == Id);
         Categories.RemoveAll(c => c.UserId == userId && c.UserId == Id);
         Subscriptions.RemoveAll(s => s.UserId == userId && s.UserId == Id);
+        Goals.RemoveAll(g => g.UserId == userId && g.UserId == Id);
         return Task.CompletedTask;
     }
 

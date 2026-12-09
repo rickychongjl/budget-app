@@ -11,7 +11,7 @@ namespace Budget.Api.Tests;
 [Collection(ApiCollection.Name)]
 public sealed class TenantIsolationTests(ApiFactory api)
 {
-    private sealed record Victim(Guid CycleId, Guid CategoryId, Guid TransactionId);
+    private sealed record Victim(Guid CycleId, Guid CategoryId, Guid TransactionId, Guid GoalId, Guid ContributionId);
 
     private static readonly string Today =
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Australia/Sydney")).ToString("yyyy-MM-dd");
@@ -31,6 +31,13 @@ public sealed class TenantIsolationTests(ApiFactory api)
             new { clientId = Guid.NewGuid(), cycleId = a.CycleId, categoryId = a.CategoryId, amount = 1m, occurredOn = Today }),
         ["PATCH /api/transactions/{id:guid}"] = a => Json(HttpMethod.Patch, $"/api/transactions/{a.TransactionId}", new { amount = 1m }),
         ["DELETE /api/transactions/{id:guid}"] = a => new(HttpMethod.Delete, $"/api/transactions/{a.TransactionId}"),
+        ["GET /api/goals/{id:guid}"] = a => new(HttpMethod.Get, $"/api/goals/{a.GoalId}"),
+        ["PUT /api/goals/{id:guid}"] = a => Json(HttpMethod.Put, $"/api/goals/{a.GoalId}", new { name = "Hacked", target = 1m }),
+        ["DELETE /api/goals/{id:guid}"] = a => new(HttpMethod.Delete, $"/api/goals/{a.GoalId}"),
+        ["POST /api/goals/{id:guid}/contributions"] = a => Json(HttpMethod.Post, $"/api/goals/{a.GoalId}/contributions",
+            new { amount = -1m, occurredOn = Today }),
+        ["DELETE /api/goals/{id:guid}/contributions/{contributionId:guid}"] = a =>
+            new(HttpMethod.Delete, $"/api/goals/{a.GoalId}/contributions/{a.ContributionId}"),
     };
 
     // Routes that take no id at all: they can only ever act on the caller. Their own tests prove they return only the caller's rows.
@@ -50,6 +57,9 @@ public sealed class TenantIsolationTests(ApiFactory api)
         "DELETE /api/me",
         // The plan catalogue: the same for everyone, signed in or not, and it reads no user data.
         "GET /api/plans",
+        // The caller's goals, and a new one stamped with the caller's id; the goal routes with an id are attacked above.
+        "GET /api/goals",
+        "POST /api/goals",
     ];
 
     // Takes ids, but answers 200 with a refusal per item rather than 404, so its attack lives in SyncTests.
@@ -138,12 +148,15 @@ public sealed class TenantIsolationTests(ApiFactory api)
         cycle.Confirm();
         var category = new Category(user.Id, CategoryType.Debit, DateTimeOffset.UtcNow);
         var transaction = new Transaction(cycle, category.Id, 42m, cycle.StartDate, "mine", Guid.NewGuid(), DateTimeOffset.UtcNow);
-        await api.SeedAsync(user, cycle, category, new CycleCategory(cycle, category.Id, "Groceries", "shopping-cart", "blue", 0, 600m), transaction);
-        return (new Victim(cycle.Id, category.Id, transaction.Id), api.ClientFor(user));
+        var goal = new Goal(user.Id, "Holiday", 3000m, null, cycle.StartDate, DateTimeOffset.UtcNow);
+        var contribution = goal.Contribute(250m, cycle.StartDate, "mine", DateTimeOffset.UtcNow);
+        await api.SeedAsync(user, cycle, category, new CycleCategory(cycle, category.Id, "Groceries", "shopping-cart", "blue", 0, 600m), transaction, goal);
+        return (new Victim(cycle.Id, category.Id, transaction.Id, goal.Id, contribution.Id), api.ClientFor(user));
     }
 
     private static async Task<string> SnapshotAsync(HttpClient client, Victim victim) =>
-        await client.GetStringAsync($"/api/cycles/{victim.CycleId}") + await client.GetStringAsync($"/api/transactions?cycleId={victim.CycleId}");
+        await client.GetStringAsync($"/api/cycles/{victim.CycleId}") + await client.GetStringAsync($"/api/transactions?cycleId={victim.CycleId}")
+        + await client.GetStringAsync($"/api/goals/{victim.GoalId}");
 
     private static HttpRequestMessage Json(HttpMethod method, string url, object body) => new(method, url) { Content = JsonContent.Create(body) };
 }

@@ -22,21 +22,31 @@ public sealed record CycleExport(
     IReadOnlyList<CycleCategoryExport> Categories,
     IReadOnlyList<TransactionExport> Transactions);
 
-// Everything the current user has entered, oldest cycle first. ExportArchive turns it into the downloadable ZIP.
-public sealed record UserExport(DateOnly ExportedOn, DateTimeOffset ExportedAt, ProfileExport Profile, IReadOnlyList<CycleExport> Cycles)
+public sealed record GoalContributionExport(Guid Id, DateOnly Date, decimal Amount, string? Note, DateTimeOffset CreatedAt);
+
+public sealed record GoalExport(
+    Guid Id, string Name, decimal Target, DateOnly? TargetDate, DateOnly StartedOn, DateTimeOffset CreatedAt, IReadOnlyList<GoalContributionExport> Contributions)
+{
+    public decimal Saved => Contributions.Sum(c => c.Amount);
+}
+
+// Everything the current user has entered, oldest cycle and oldest goal first. ExportArchive turns it into the downloadable ZIP.
+public sealed record UserExport(
+    DateOnly ExportedOn, DateTimeOffset ExportedAt, ProfileExport Profile, IReadOnlyList<CycleExport> Cycles, IReadOnlyList<GoalExport> Goals)
 {
     // Dated with the user's "today", like every other date the app shows them.
     public string FileName => $"tightarse-export-{ExportedOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.zip";
 }
 
 // GET /api/me/export. Reads only through the tenant-filtered repositories, so it can only ever see the caller's rows; the demo
-// user is exported like anyone else. Four queries whatever the history: a user has at most a few thousand transactions.
+// user is exported like anyone else. Five queries whatever the history: a user has at most a few thousand transactions.
 public sealed class ExportData(
     ICurrentUser currentUser,
     IUserRepository users,
     ICycleRepository cycles,
     ICategoryRepository categories,
     ITransactionRepository transactions,
+    IGoalRepository goals,
     TimeProvider clock)
 {
     public async Task<UserExport> GetAsync(CancellationToken ct = default)
@@ -74,6 +84,15 @@ public sealed class ExportData(
             user.Today(clock),
             clock.GetUtcNow(),
             new ProfileExport(user.DisplayName, user.Email, user.TimeZone, user.Currency, user.IsDemo, user.CreatedAt.ToUniversalTime()),
-            [.. exported]);
+            [.. exported],
+            [.. (await goals.ListAsync(ct)).OrderBy(g => g.CreatedAt).Select(g => new GoalExport(
+                g.Id,
+                g.Name,
+                g.Target,
+                g.TargetDate,
+                g.StartedOn,
+                g.CreatedAt.ToUniversalTime(),
+                [.. g.Contributions.OrderBy(c => c.OccurredOn).ThenBy(c => c.CreatedAt)
+                    .Select(c => new GoalContributionExport(c.Id, c.OccurredOn, c.Amount, c.Note, c.CreatedAt.ToUniversalTime()))]))]);
     }
 }

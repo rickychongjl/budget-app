@@ -19,5 +19,6 @@ public static class DependencyInjection
         .AddScoped<ICycleRepository, CycleRepository>()
         .AddScoped<ICategoryRepository, CategoryRepository>()
         .AddScoped<ITransactionRepository, TransactionRepository>()
-        .AddScoped<ISubscriptionRepository, SubscriptionRepository>();
+        .AddScoped<ISubscriptionRepository, SubscriptionRepository>()
+        .AddScoped<IGoalRepository, GoalRepository>();
 }

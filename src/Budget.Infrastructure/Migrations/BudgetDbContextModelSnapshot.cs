@@ -120,6 +120,72 @@ namespace Budget.Infrastructure.Migrations
                     b.ToTable("CycleCategory", (string)null);
                 });
 
+            modelBuilder.Entity("Budget.Domain.Goal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<DateOnly>("StartedOn")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("Target")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateOnly?>("TargetDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Goal", (string)null);
+                });
+
+            modelBuilder.Entity("Budget.Domain.GoalContribution", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("GoalId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(280)
+                        .HasColumnType("nvarchar(280)");
+
+                    b.Property<DateOnly>("OccurredOn")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "GoalId");
+
+                    b.ToTable("GoalContribution", (string)null);
+                });
+
             modelBuilder.Entity("Budget.Domain.Subscription", b =>
                 {
                     b.Property<Guid>("Id")
@@ -168,7 +234,7 @@ namespace Budget.Infrastructure.Migrations
                         .IsUnique()
                         .HasFilter("[ExternalId] IS NOT NULL");
 
-                    b.ToTable("Subscription", (string)null, t =>
+                    b.ToTable("Subscription", null, t =>
                         {
                             t.HasCheckConstraint("CK_Subscription_Plan", "[Plan] COLLATE Latin1_General_100_BIN2 IN ('premium')");
 
@@ -302,6 +368,25 @@ namespace Budget.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Budget.Domain.Goal", b =>
+                {
+                    b.HasOne("Budget.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Budget.Domain.GoalContribution", b =>
+                {
+                    b.HasOne("Budget.Domain.Goal", null)
+                        .WithMany("Contributions")
+                        .HasForeignKey("UserId", "GoalId")
+                        .HasPrincipalKey("UserId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Budget.Domain.Subscription", b =>
                 {
                     b.HasOne("Budget.Domain.User", null)
@@ -319,6 +404,11 @@ namespace Budget.Infrastructure.Migrations
                         .HasPrincipalKey("UserId", "CycleId", "CategoryId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Budget.Domain.Goal", b =>
+                {
+                    b.Navigation("Contributions");
                 });
 #pragma warning restore 612, 618
         }

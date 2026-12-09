@@ -15,7 +15,7 @@ public static class ExportArchive
     public const string JsonFormat = "tightarse-export";
     public const int JsonVersion = 1;
 
-    public static readonly IReadOnlyList<string> EntryNames = ["profile.csv", "cycles.csv", "categories.csv", "transactions.csv", "export.json"];
+    public static readonly IReadOnlyList<string> EntryNames = ["profile.csv", "cycles.csv", "categories.csv", "transactions.csv", "goals.csv", "goal-contributions.csv", "export.json"];
 
     private static readonly UTF8Encoding CsvEncoding = new(encoderShouldEmitUTF8Identifier: true);
 
@@ -28,7 +28,8 @@ public static class ExportArchive
     };
 
     private sealed record JsonDocumentRoot(
-        string Format, int Version, DateOnly ExportedOn, DateTimeOffset ExportedAt, ProfileExport Profile, IReadOnlyList<CycleExport> Cycles);
+        string Format, int Version, DateOnly ExportedOn, DateTimeOffset ExportedAt, ProfileExport Profile, IReadOnlyList<CycleExport> Cycles,
+        IReadOnlyList<GoalExport> Goals);
 
     // Leaves the destination open: the caller owns it.
     public static void Write(UserExport export, Stream destination)
@@ -95,10 +96,39 @@ public static class ExportArchive
             }
         });
 
+        Csv(zip, "goals.csv", writer =>
+        {
+            ExportCsv.WriteRow(writer, "Name", "Target", "Target date", "Started on", "Saved", "Created at");
+            foreach (var g in export.Goals)
+            {
+                ExportCsv.WriteRow(
+                    writer,
+                    ExportCsv.Text(g.Name),
+                    ExportCsv.Amount(g.Target),
+                    g.TargetDate is { } due ? ExportCsv.Date(due) : "",
+                    ExportCsv.Date(g.StartedOn),
+                    ExportCsv.Amount(g.Saved),
+                    ExportCsv.Timestamp(g.CreatedAt));
+            }
+        });
+
+        Csv(zip, "goal-contributions.csv", writer =>
+        {
+            ExportCsv.WriteRow(writer, "Goal", "Date", "Amount", "Note", "Created at");
+            foreach (var g in export.Goals)
+            {
+                foreach (var c in g.Contributions)
+                {
+                    ExportCsv.WriteRow(
+                        writer, ExportCsv.Text(g.Name), ExportCsv.Date(c.Date), ExportCsv.Amount(c.Amount), ExportCsv.Text(c.Note), ExportCsv.Timestamp(c.CreatedAt));
+                }
+            }
+        });
+
         // Values exactly as stored: no formula guard here, because nothing reads JSON as a spreadsheet.
         using var json = Entry(zip, "export.json");
         JsonSerializer.Serialize(
-            json, new JsonDocumentRoot(JsonFormat, JsonVersion, export.ExportedOn, export.ExportedAt, export.Profile, export.Cycles), Json);
+            json, new JsonDocumentRoot(JsonFormat, JsonVersion, export.ExportedOn, export.ExportedAt, export.Profile, export.Cycles, export.Goals), Json);
     }
 
     private static void Csv(ZipArchive zip, string name, Action<TextWriter> write)

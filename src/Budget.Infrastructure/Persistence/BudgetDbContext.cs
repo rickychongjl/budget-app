@@ -14,6 +14,8 @@ public sealed class BudgetDbContext(DbContextOptions<BudgetDbContext> options, I
     public DbSet<CycleCategory> CycleCategories => Set<CycleCategory>();
     public DbSet<Transaction> Transactions => Set<Transaction>();
     public DbSet<Subscription> Subscriptions => Set<Subscription>();
+    public DbSet<Goal> Goals => Set<Goal>();
+    public DbSet<GoalContribution> GoalContributions => Set<GoalContribution>();
 
     // A property, not the constructor parameter, so EF re-reads it per query instead of baking one user into the cached model.
     // Internal so UserRepository.DeleteAccountAsync can apply the same rule to the User row, which has no filter.
@@ -192,6 +194,38 @@ public sealed class BudgetDbContext(DbContextOptions<BudgetDbContext> options, I
             b.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
             // One row per store subscription: a billing notification replayed finds the row it made. A manual grant has no id.
             b.HasIndex(x => new { x.UserId, x.Source, x.ExternalId }).IsUnique().HasFilter("[ExternalId] IS NOT NULL");
+        });
+
+        model.Entity<Goal>(b =>
+        {
+            b.ToTable("Goal");
+            b.HasQueryFilter(x => x.UserId == CurrentUserId);
+            b.Property(x => x.Id).ValueGeneratedNever();
+            b.Property(x => x.UserId);
+            b.Property(x => x.Name).HasMaxLength(60);
+            b.Property(x => x.StartedOn);
+            b.Property(x => x.CreatedAt);
+            b.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            // Contributions are part of the aggregate: EF fills the private list, and a goal's delete takes them with it.
+            // The key carries UserId, so a contribution cannot point at another user's goal.
+            b.HasMany(x => x.Contributions).WithOne()
+                .HasForeignKey(x => new { x.UserId, x.GoalId }).HasPrincipalKey(x => new { x.UserId, x.Id })
+                .OnDelete(DeleteBehavior.Cascade);
+            // The key's unique constraint on (UserId, Id) is also the index for listing a user's goals.
+            b.Navigation(x => x.Contributions).HasField("_contributions").UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        model.Entity<GoalContribution>(b =>
+        {
+            b.ToTable("GoalContribution");
+            b.HasQueryFilter(x => x.UserId == CurrentUserId);
+            b.Property(x => x.Id).ValueGeneratedNever();
+            b.Property(x => x.UserId);
+            b.Property(x => x.GoalId);
+            b.Property(x => x.Amount);
+            b.Property(x => x.OccurredOn);
+            b.Property(x => x.Note).HasMaxLength(280);
+            b.Property(x => x.CreatedAt);
         });
     }
 
