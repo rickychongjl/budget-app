@@ -25,9 +25,20 @@ a check. Ricky merges every change and owns it; AI review never merges.
 ## AI first pass
 
 The reviewer is the repo skill `.claude/skills/pr-review/SKILL.md`, run from a Claude Code session
-with `/pr-review <PR number>` (or with no number for the current branch). It reads `REVIEW.md` and
-`AGENTS.md` from the base branch with `git show`, so a PR cannot change the rules it is reviewed
-by. It needs no secret and costs nothing in CI, but it runs only when someone asks: `AGENTS.md`
+with `/pr-review <PR number>` (or with no number for the current branch). It orchestrates:
+
+| Step | Runs as | Default |
+|---|---|---|
+| Gate: draft, CI, task, evidence, size | `scripts/review/check-gate.mjs` | Script |
+| Minimum tier from `docs/review/risk-rules.json` | `scripts/review/risk-tier.mjs` | Script |
+| Raise the tier where the paths don't show the risk | `.claude/agents/risk-tier.md` | Opus 5.5, high |
+| Code review: rules, architecture, regression | `.claude/agents/code-review.md` | Opus 5.5, high (medium on low tier) |
+| Security review: the checklist in `REVIEW.md` | `.claude/agents/security-review.md` | Opus 5.5, high (xhigh on high tier) |
+
+Each agent starts fresh, without the author's context. Override one run with
+`--<tier|code|security>-model` and `--<tier|code|security>-effort`. The rules, `REVIEW.md`,
+`AGENTS.md` and the scripts all come from the base branch, so a PR cannot change what it is
+reviewed by. It needs no secret and costs nothing in CI, but it runs only when someone asks: `AGENTS.md`
 tells agents to run it before handing a PR to Ricky.
 
 If reviews start getting skipped, move to a GitHub Action on every PR (needs a

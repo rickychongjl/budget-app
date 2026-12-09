@@ -70,6 +70,28 @@ Treat any clear break of a rule in `AGENTS.md` as Important.
 - The PR does one thing. Over about 400 changed lines (lockfiles, migration designer files and
   snapshots excluded), say whether it could have been split.
 
+## Security checklist
+
+The security pass (`.claude/agents/security-review.md`) answers every row for each PR it reviews:
+"checked, no issue", "finding" with `file:line` and how it is exploited, or "not applicable" and
+why. It runs on every `risk:high` PR, and on `risk:medium` when the diff touches an endpoint,
+request input or something the web app renders. A finding is Important and makes the PR `risk:high`.
+
+| Category | What it means here | Already guarded by |
+|---|---|---|
+| Access control and IDOR | Reaching another user's rows by changing an ID in a URL or body | Tenant query filter and write guard, `TenantIsolationTests`, `ArchitectureTests` |
+| Mass assignment | A client setting fields it should not, such as `UserId`, `IsDemo` or a cycle's dates | Request records, `EnforceTenant` |
+| Injection | Raw SQL, or input built into a query, a header or a file path | EF parameters, the `risk:high` content triggers |
+| XSS | User text (category, goal and transaction names, notes) rendered as HTML | React escaping; any `dangerouslySetInnerHTML` or raw HTML |
+| CSRF | A state-changing request that works from another site with the user's cookie | `Auth/Csrf.cs`, `CsrfTests` |
+| Auth and session | Sign-in, cookie flags, the demo session, sign-out | `Auth/`, `GoogleSignInTests`, `DemoSessionTests` |
+| Abuse | A new write without rate limits or demo caps | `RateLimiting/`, `DemoCaps` |
+| Data exposure | Data in error responses, logs, exports or the PWA cache | Problem details, `ExportTests`, the service worker cache list |
+| Dependencies | A new or upgraded package with known vulnerabilities | Dependabot |
+
+Every new or changed `/api` route needs a real cross-user attack in `TenantIsolationTests`, not
+only an entry in its list of routes that take no IDs.
+
 ## Evidence before claims
 
 A finding about behaviour needs a `file:line` citation in the source, not an inference from a
