@@ -209,6 +209,10 @@ Full loop in `docs/review/README.md`; the reviewer's rules and risk tiers are in
   `/implement-task BGT-<n>` (`.claude/skills/implement-task/`) reads it, plans, asks, builds it
   and opens a **draft** PR, moving Status to In Progress and then Review. It does not run
   `/pr-review`: Ricky marks the PR ready first.
+- After opening the draft, run `/smoke-test <PR number>` (`.claude/skills/smoke-test/`): a fresh
+  agent checks the task's acceptance criteria on the running app and publishes screenshots, a
+  recording and a report to the PR. The review gate needs smoke evidence for the head commit, so
+  a push afterwards needs a new run (or the `smoke` workflow, which reruns the published spec).
 - One task, one small PR (aim for under about 400 changed lines). Split larger work.
 - Open every PR with `/open-pr` (`.claude/skills/open-pr/`), draft or ready: it fills in the PR
   template, opens against `main` and assigns Ricky, so PRs look the same whoever opens them. On a

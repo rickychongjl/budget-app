@@ -48,8 +48,10 @@ Both read the same `REVIEW.md`.
 
 ### Smoke test evidence
 
-Before a PR is marked ready, its smoke test runs on the draft (`tests/e2e/smoke/README.md`) and
-`node scripts/review/publish-evidence.mjs --pr <n>` publishes it: the report, screenshots,
+Before a PR is marked ready, `/smoke-test <n>` runs its smoke test on the draft: a fresh agent
+(`.claude/agents/smoke-test.md`, Opus 5.5 high) writes a spec from the task's acceptance criteria
+(`tests/e2e/smoke/README.md`), runs it, fills in the template and publishes it with
+`scripts/review/publish-evidence.mjs`: the report, screenshots,
 recording and spec go to the orphan `evidence` branch at `pr-<n>/<sha>/`, and one "Smoke test"
 comment on the PR shows them, updated on every run. The gate fails when there is no smoke evidence
 for the head commit, or the run failed, so a push after the smoke test needs a new run.
