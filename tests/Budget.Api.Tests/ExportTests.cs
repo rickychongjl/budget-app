@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Budget.Application;
 using Budget.Domain;
 using Microsoft.AspNetCore.Hosting;
 
@@ -35,7 +36,7 @@ public sealed class ExportTests(ApiFactory api)
         response.Headers.CacheControl!.NoStore.Should().BeTrue();
 
         var files = await ExportZip.ReadAsync(response);
-        files.Keys.Should().BeEquivalentTo("profile.csv", "cycles.csv", "categories.csv", "transactions.csv", "export.json");
+        files.Keys.Should().BeEquivalentTo(ExportArchive.EntryNames);
         files["categories.csv"].Should().Contain($"{cycle.StartDate:yyyy-MM-dd},\"Food, drink\",Debit,400.00,");
         // The stored decimal(18,2) comes back as -2.50: the amount is a plain number, the note is guarded.
         files["transactions.csv"].Should().Contain(",\"Food, drink\",Debit,-2.50,'=cmd,");

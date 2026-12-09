@@ -86,6 +86,7 @@ api.MapCategories();
 api.MapReports();
 api.MapPlans();
 api.MapTransactions();
+api.MapGoals();
 // An unmatched /api path is a 404 for a signed-in caller and a 401 for anyone else, never the SPA's index.html.
 api.MapFallback(() => Results.NotFound());
 

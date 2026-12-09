@@ -9,6 +9,8 @@ public sealed class DemoCaps(ICurrentUser currentUser, IUserRepository users, IC
     public const int MaxCategories = 20;
     public const int MaxTransactions = 500;
     public const int MaxNoteLength = 200;
+    public const int MaxGoals = 10;
+    public const int MaxContributionsPerGoal = 200;
 
     public async Task EnsureCanAddCategoryAsync(CancellationToken ct = default)
     {
@@ -23,6 +25,23 @@ public sealed class DemoCaps(ICurrentUser currentUser, IUserRepository users, IC
         if (await IsDemoAsync(ct) && await transactions.CountAsync(ct) >= MaxTransactions)
         {
             throw new DomainException("demo.cap.transactions", $"The demo is limited to {MaxTransactions} transactions.");
+        }
+    }
+
+    // Counts are passed in because the caller already has them, so this needs no goal repository.
+    public async Task EnsureCanAddGoalAsync(int goals, CancellationToken ct = default)
+    {
+        if (goals >= MaxGoals && await IsDemoAsync(ct))
+        {
+            throw new DomainException("demo.cap.goals", $"The demo is limited to {MaxGoals} goals.");
+        }
+    }
+
+    public async Task EnsureCanAddContributionAsync(int contributions, CancellationToken ct = default)
+    {
+        if (contributions >= MaxContributionsPerGoal && await IsDemoAsync(ct))
+        {
+            throw new DomainException("demo.cap.contributions", $"The demo is limited to {MaxContributionsPerGoal} contributions a goal.");
         }
     }
 
