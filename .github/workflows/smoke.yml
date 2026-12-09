@@ -1,0 +1,84 @@
+# Reruns a PR's published smoke spec on the compose stack and publishes the result to the PR
+# (docs/review/README.md, "Smoke test"). Use it after a push when the spec still covers the change; a changed task
+# or spec needs the smoke-test skill instead. Manual only, by someone with write access.
+name: smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: PR number
+        required: true
+        type: number
+
+permissions:
+  contents: write # push to the evidence branch
+  issues: write # the PR's Smoke test comment
+  pull-requests: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    env:
+      PR: ${{ inputs.pr }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # The scripts that publish come from main, with the token. The PR's code runs in its own checkout with no
+      # credentials, because the compose stack and the smoke container mount it.
+      - uses: actions/checkout@v4
+        with:
+          path: trusted
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          path: pr
+          ref: refs/pull/${{ inputs.pr }}/head
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: trusted/src/web/.nvmrc
+
+      - name: The PR's latest published spec and report
+        working-directory: trusted
+        run: |
+          git fetch origin evidence
+          latest=$(git show "origin/evidence:pr-$PR/latest")
+          mkdir -p ../pr/tests/e2e/smoke/runs
+          for f in $(git ls-tree --name-only origin/evidence "pr-$PR/$latest/" | grep '\.spec\.ts$'); do
+            git show "origin/evidence:$f" > "../pr/tests/e2e/smoke/runs/$(basename "$f")"
+          done
+          git show "origin/evidence:pr-$PR/$latest/smoke.md" > "$RUNNER_TEMP/previous-smoke.md"
+
+      # A throwaway SQL Server password for a throwaway stack, as in e2e.yml.
+      - run: echo "MSSQL_SA_PASSWORD=Ci$(openssl rand -hex 12)Aa1!" > pr/.env
+
+      - name: Run the smoke spec
+        id: run
+        run: |
+          set +e
+          node trusted/scripts/review/run-smoke.mjs --root pr --down
+          echo "status=$?" >> "$GITHUB_OUTPUT"
+
+      # The report's judgements came from the agent's run. A passing rerun keeps them for the new commit; a failing
+      # one marks every check failed, so the gate blocks until someone looks.
+      - name: Report for this commit
+        run: |
+          node -e '
+            const fs = require("fs")
+            const [prev, out, sha, status, url] = process.argv.slice(1)
+            let r = fs.readFileSync(prev, "utf8").replace(/Commit: `[0-9a-f]+`/, "Commit: `" + sha + "`")
+            if (status !== "0") r = r.replace(/\|\s*Pass\s*\|/gi, "| Fail |")
+            r += `\nRerun in GitHub Actions: ${url} (${status === "0" ? "passed" : "failed"}).\n`
+            fs.mkdirSync(out, { recursive: true })
+            fs.writeFileSync(out + "/smoke.md", r)
+          ' "$RUNNER_TEMP/previous-smoke.md" pr/tests/e2e/smoke/out "$(git -C pr rev-parse HEAD)" "${{ steps.run.outputs.status }}" \
+            "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+      - name: Publish
+        working-directory: trusted
+        run: |
+          node scripts/review/publish-evidence.mjs --pr "$PR" --sha "$(git -C ../pr rev-parse HEAD)" \
+            --dir ../pr/tests/e2e/smoke/out --specs ../pr/tests/e2e/smoke/runs
+
+      - if: steps.run.outputs.status != '0'
+        run: exit 1

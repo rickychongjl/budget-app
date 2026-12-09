@@ -29,7 +29,7 @@ with `/pr-review <PR number>` (or with no number for the current branch). It orc
 
 | Step | Runs as | Default |
 |---|---|---|
-| Gate: draft, CI, task, evidence, size | `scripts/review/check-gate.mjs` | Script |
+| Gate: draft, CI, smoke evidence, task, evidence, size | `scripts/review/check-gate.mjs` | Script |
 | Minimum tier from `docs/review/risk-rules.json` | `scripts/review/risk-tier.mjs` | Script |
 | Raise the tier where the paths don't show the risk | `.claude/agents/risk-tier.md` | Opus 5.5, high |
 | Code review: rules, architecture, regression | `.claude/agents/code-review.md` | Opus 5.5, high (medium on low tier) |
@@ -45,6 +45,19 @@ tells agents to run it before handing a PR to Ricky.
 If reviews start getting skipped, move to a GitHub Action on every PR (needs a
 `CLAUDE_CODE_OAUTH_TOKEN` secret) or the managed Claude Code Review (Team or Enterprise plan).
 Both read the same `REVIEW.md`.
+
+### Smoke test evidence
+
+Before a PR is marked ready, its smoke test runs on the draft (`tests/e2e/smoke/README.md`) and
+`node scripts/review/publish-evidence.mjs --pr <n>` publishes it: the report, screenshots,
+recording and spec go to the orphan `evidence` branch at `pr-<n>/<sha>/`, and one "Smoke test"
+comment on the PR shows them, updated on every run. The gate fails when there is no smoke evidence
+for the head commit, or the run failed, so a push after the smoke test needs a new run.
+
+- Rerun the published spec for a new commit: the `smoke` workflow (Actions, run manually with the
+  PR number). A failing rerun marks every check failed until someone looks.
+- Tidy up now and then: `node scripts/review/publish-evidence.mjs --prune` removes folders for
+  closed PRs. Old comments keep working: their links are pinned to the commit that published them.
 
 ### Verdicts
 

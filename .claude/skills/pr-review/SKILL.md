@@ -92,7 +92,8 @@ Then get the verdict from the rules, never by judgement. Write this to a file an
 node <worktree>/scripts/review/verdict.mjs --pr <n> < <file>
 ```
 
-`smoke` is `not run` until the smoke test step exists. The output gives `label`, the final `tier`,
+`smoke` comes from the gate's `smoke` check: `pass` when it passed, `fail` when it failed (the
+review stopped at the gate), `not run` with no PR. The output gives `label`, the final `tier`,
 the `round`, `reasons`, any `repeated` findings and `block`, the hidden record that goes at the end
 of the comment. Use its tier, not yours. **Ricky decides** means a finding has come back three
 rounds running: stop the loop and say so; don't ask the author for another round.

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The cheap checks before any AI review: draft, CI on the head commit, task, evidence, size.
+// The cheap checks before any AI review: draft, CI and smoke evidence for the head commit, task, evidence, size.
 //   node scripts/review/check-gate.mjs --pr <n> [--json]
 // Exits 1 when a check fails. Needs gh signed in. See docs/review/README.md.
 import { parseArgs } from 'node:util'
@@ -12,7 +12,8 @@ export function checkGate(number, { api = ghApi, repo = REPO } = {}) {
   const checkRuns = api(`repos/${repo}/commits/${sha}/check-runs?per_page=100`).check_runs
   const status = api(`repos/${repo}/commits/${sha}/status`)
   const files = api(`repos/${repo}/pulls/${number}/files?per_page=100`, { paginate: true })
-  return evaluate({ pr, checkRuns, status, files })
+  const comments = api(`repos/${repo}/issues/${number}/comments?per_page=100`, { paginate: true })
+  return evaluate({ pr, checkRuns, status, files, comments })
 }
 
 const icon = { pass: 'pass', warn: 'warn', fail: 'FAIL' }
