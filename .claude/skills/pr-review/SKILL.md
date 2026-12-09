@@ -45,8 +45,13 @@ the PR changes the review rules.
 ## 2. Gate
 
 With a PR: `node <worktree>/scripts/review/check-gate.mjs --pr <n> --json`. Keep each check's
-status and reason for the report. In this version only a draft stops the review (above); a failed
-check is reported first, not blocking. With no PR, skip the gate and say so.
+status and reason for the report. With no PR, skip the gate and say so.
+
+**A failed gate stops the review here**, before any agent runs: no AI review is spent on a PR that
+is not ready for one. Run only the `risk-tier.mjs` script from step 3 (no agents), then go straight to step 5 with
+the gate result, that tier and no findings; the verdict is
+Not ready, and the comment lists only the failed checks and how to fix them. A warning (size,
+evidence given only as "not run") does not stop it.
 
 ## 3. Risk tier
 
@@ -76,10 +81,28 @@ Apply any override from `$ARGUMENTS`. Note the model and effort each agent actua
 - Keep the agents' `file:line` citations as they gave them. Do not add findings of your own that
   no agent made; if you disagree with one, list it under Questions.
 
+Then get the verdict from the rules, never by judgement. Write this to a file and pipe it in:
+
+```
+{ "sha": "<head sha>", "gate": <check-gate JSON, or null with no PR>, "tier": "<working tier>",
+  "smoke": "<pass | fail | not run>",
+  "findings": [{ "source": "code|security", "severity": "important|nit", "path": "...", "line": 42, "title": "<short>" }],
+  "agents": { "tier": "<model effort>", "code": "<model effort>", "security": "<model effort or not run>" } }
+
+node <worktree>/scripts/review/verdict.mjs --pr <n> < <file>
+```
+
+`smoke` is `not run` until the smoke test step exists. The output gives `label`, the final `tier`,
+the `round`, `reasons`, any `repeated` findings and `block`, the hidden record that goes at the end
+of the comment. Use its tier, not yours. **Ricky decides** means a finding has come back three
+rounds running: stop the loop and say so; don't ask the author for another round.
+
 Write the result in this shape:
 
 ```
-## AI first pass: risk:<tier>
+## AI first pass: <label> · risk:<tier>
+
+Round <round>. <reasons, one line each>
 
 Tier: <tier>, because <script reasons, and the agent's raise if any>.
 Who would notice: <from the risk-tier agent>.
@@ -104,6 +127,8 @@ Rules changed: <only if the PR changes the review rules or tooling>.
 
 Look first at: <the one or two places a human should read>.
 Agents: risk-tier <model, effort> · code-review <model, effort> · security-review <model, effort or "not run">.
+
+<block>
 ```
 
 Write "None" under a heading with nothing in it.
@@ -132,5 +157,6 @@ _AI first pass by Claude Code, following REVIEW.md from main. It does not approv
 If the target is a branch with no PR, give the report in your reply instead, so it can go in the
 PR description.
 
-Then tell whoever asked, in a line or two: the tier, the count of Important findings, whether the
-gate passed, and the link to the comment.
+Then tell whoever asked, in a line or two: the verdict, the tier, the round, the count of Important
+findings and the link to the comment. On Not ready, the author fixes Important findings first and
+pushes; the next `/pr-review` is the next round.
