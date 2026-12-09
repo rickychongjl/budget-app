@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { checkGate } from './check-gate.mjs'
 import { ciCheck, evaluate, evidenceCheck, sizeCheck, taskCheck } from './lib/gate.mjs'
 import { sections, withoutComments } from './lib/gh.mjs'
+import { renderMark } from './lib/smoke.mjs'
 
 const body = ({ task = '[BGT-4: Risk rules](https://app.notion.com/p/abc)', evidence = '- [x] `dotnet test`' } = {}) => `## Task
 
@@ -26,6 +27,7 @@ None.
 const run = (name, status = 'completed', conclusion = 'success') => ({ name, status, conclusion })
 const noStatus = { state: 'pending', total_count: 0 }
 const pr = (over = {}) => ({ number: 7, draft: false, head: { sha: 'abc1234def' }, body: body(), ...over })
+const smoked = [{ body: `## Smoke test: pass\n${renderMark({ sha: 'abc1234def', result: 'pass', checked: 3, failed: 0, notTested: 0 })}` }]
 
 test('sections are split by heading, with hints removed', () => {
   const s = sections(body())
@@ -41,9 +43,9 @@ test('comments are cut out by position, nested or unclosed ones included', () =>
 })
 
 test('a ready PR with green CI, a task, evidence and a small diff passes', () => {
-  const result = evaluate({ pr: pr(), checkRuns: [run('build'), run('web')], status: noStatus, files: [{ filename: 'a.cs', additions: 10, deletions: 2 }] })
+  const result = evaluate({ pr: pr(), checkRuns: [run('build'), run('web')], status: noStatus, files: [{ filename: 'a.cs', additions: 10, deletions: 2 }], comments: smoked })
   assert.equal(result.pass, true)
-  assert.deepEqual(result.checks.map(c => c.status), ['pass', 'pass', 'pass', 'pass', 'pass'])
+  assert.deepEqual(result.checks.map(c => c.status), ['pass', 'pass', 'pass', 'pass', 'pass', 'pass'])
 })
 
 test('a draft fails', () => {
@@ -88,6 +90,7 @@ test('checkGate asks GitHub for the head commit of the PR', () => {
     if (path.includes('/check-runs')) return { check_runs: [run('build')] }
     if (path.endsWith('/status')) return noStatus
     if (path.includes('/files')) return []
+    if (path.includes('/comments')) return smoked
     throw new Error(path)
   }
   const result = checkGate(7, { api, repo: 'o/r' })

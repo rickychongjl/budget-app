@@ -1,5 +1,6 @@
 import { sections } from './gh.mjs'
 import { matches } from './glob.mjs'
+import { smokeCheck } from './smoke.mjs'
 
 export const MAX_LINES = 400
 
@@ -55,7 +56,9 @@ export function sizeCheck(files) {
     : check('size', 'pass', `${lines} changed lines.`)
 }
 
-export function evaluate({ pr, checkRuns, status, files }) {
-  const checks = [draftCheck(pr), ciCheck(checkRuns, status), taskCheck(pr.body), evidenceCheck(pr.body), sizeCheck(files)]
+// comments: the PR's issue comments, where the smoke test's record lives (scripts/review/publish-evidence.mjs).
+export function evaluate({ pr, checkRuns, status, files, comments = [] }) {
+  const checks = [draftCheck(pr), ciCheck(checkRuns, status), smokeCheck(comments, pr.head.sha), taskCheck(pr.body),
+    evidenceCheck(pr.body), sizeCheck(files)]
   return { pass: !checks.some(c => c.status === 'fail'), pr: pr.number, sha: pr.head.sha, checks }
 }
