@@ -34,6 +34,7 @@ with `/pr-review <PR number>` (or with no number for the current branch). It orc
 | Raise the tier where the paths don't show the risk | `.claude/agents/risk-tier.md` | Opus 5.5, high |
 | Code review: rules, architecture, regression | `.claude/agents/code-review.md` | Opus 5.5, high (medium on low tier) |
 | Security review: the checklist in `REVIEW.md` | `.claude/agents/security-review.md` | Opus 5.5, high (xhigh on high tier) |
+| Verdict from the results | `scripts/review/verdict.mjs` | Rules |
 
 Each agent starts fresh, without the author's context. Override one run with
 `--<tier|code|security>-model` and `--<tier|code|security>-effort`. The rules, `REVIEW.md`,
@@ -44,6 +45,23 @@ tells agents to run it before handing a PR to Ricky.
 If reviews start getting skipped, move to a GitHub Action on every PR (needs a
 `CLAUDE_CODE_OAUTH_TOKEN` secret) or the managed Claude Code Review (Team or Enterprise plan).
 Both read the same `REVIEW.md`.
+
+### Verdicts
+
+The verdict is worked out by rules, so the same results always give the same answer. None of them
+is "approved": Ricky still merges.
+
+| Verdict | When |
+|---|---|
+| Not ready | The gate failed (the review stops there), the smoke test failed, or there is an Important finding |
+| Ricky decides | A finding has been Important three rounds running: the loop stops and Ricky looks |
+| Full human review | `risk:high`, no findings. Every line |
+| Light human review | `risk:medium`, no findings. Intent and tests |
+| Glance and merge | `risk:low`, no findings, CI green |
+
+A security finding is always Important and raises the tier to high. Each first-pass comment ends
+with a hidden `review-data` record (tier, verdict, round, counts, agents) that the next round and
+the metrics read.
 
 ## Turning a miss into a check
 
