@@ -158,10 +158,16 @@ Never edit the Notion page body.
    Ricky gave in step 5 as notes. It fills in the PR template, opens the PR against `main`,
    assigns Ricky and returns the link.
 2. Wait for CI on the draft and fix anything red before handing over.
-3. Set `<NOTION_PROP_STATUS>` to **Review**, and add a page comment with `notion-create-comment`:
-   the PR link, that it is a draft, and the tier you ticked.
+3. Run `/smoke-test <PR number>` (`.claude/skills/smoke-test/`) with the working tree on the
+   pushed head commit. A fresh agent tests the task's acceptance criteria on the running app and
+   publishes the evidence to the PR. If a criterion fails, fix it here, push, wait for CI and run
+   `/smoke-test` again; after three failed runs, stop and tell Ricky. If Docker isn't available,
+   say so: the gate will block review until a smoke test has run.
+4. Set `<NOTION_PROP_STATUS>` to **Review**, and add a page comment with `notion-create-comment`:
+   the PR link, that it is a draft, the tier you ticked, and the smoke test result with its
+   comment link.
 
-Do not run `/pr-review`, do not mark the PR ready for review, never set Status to **Done** and
+Do not run `/pr-review`, do not mark the PR ready for review (even when the smoke test passes), never set Status to **Done** and
 never merge. Review is a later stage outside this skill: it starts when Ricky marks the PR ready.
 
 ## 8. Report
