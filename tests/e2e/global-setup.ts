@@ -10,6 +10,8 @@ export function resetDemo(mode: 'fixture' | 'empty' = 'fixture') {
 }
 
 // Every run starts from the fixture. The specs share one demo user, so what one leaves behind the next would see.
+// The smoke container has no Docker, so scripts/review/run-smoke.mjs resets the demo from the host first.
 export default function globalSetup() {
+  if (process.env.E2E_SKIP_RESET === '1') return
   resetDemo()
 }
