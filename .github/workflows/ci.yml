@@ -37,6 +37,18 @@ jobs:
       - run: npm run test
       - run: npm run build
 
+  # The review scripts in scripts/review: no dependencies, so no install step.
+  review-scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: src/web/.nvmrc
+      - run: node --test "scripts/review/**/*.test.mjs"
+
   codeql:
     runs-on: ubuntu-latest
     permissions:

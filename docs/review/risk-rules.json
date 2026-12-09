@@ -1,0 +1,50 @@
+{
+  "$comment": "Minimum risk tier for a diff, read by scripts/review/risk-tier.mjs from the base branch. REVIEW.md's tier table is the readable summary of this file; change both in one PR, merged before anything that relies on it. Paths are globs from the repo root: * stays inside one folder, ** crosses folders.",
+  "high": {
+    "paths": [
+      { "glob": "src/Budget.Api/Auth/**", "reason": "auth" },
+      { "glob": "src/Budget.Api/RateLimiting/**", "reason": "rate limits" },
+      { "glob": "src/Budget.Api/Hosting/**", "reason": "hosting" },
+      { "glob": "src/Budget.Api/Program.cs", "reason": "API startup" },
+      { "glob": "src/Budget.Infrastructure/Persistence/**", "reason": "DbContext, query filters, tenant stamping" },
+      { "glob": "src/Budget.Infrastructure/Migrations/**", "reason": "migrations" },
+      { "glob": "src/Budget.Domain/Money.cs", "reason": "money rules" },
+      { "glob": "src/Budget.Domain/Cycles/**", "reason": "cycle rules" },
+      { "glob": "src/Budget.Domain/Transactions/**", "reason": "transaction rules" },
+      { "glob": "src/Budget.Application/Cycles/RolloverCycles.cs", "reason": "rollover" },
+      { "glob": "src/Budget.Application/Transactions/Sync.cs", "reason": "offline sync" },
+      { "glob": "src/Budget.Application/Billing/**", "reason": "billing" },
+      { "glob": "src/Budget.Application/Subscriptions/**", "reason": "subscriptions" },
+      { "glob": "src/Budget.Jobs/**", "reason": "background jobs" },
+      { "glob": "src/web/src/api/client.ts", "reason": "API client" },
+      { "glob": "src/web/src/offline/**", "reason": "offline queue" },
+      { "glob": "src/web/src/pwa/**", "reason": "PWA" },
+      { "glob": "**/vite.config.ts", "reason": "build and PWA config" },
+      { "glob": ".github/**", "reason": "CI" },
+      { "glob": "infra/**", "reason": "infrastructure" },
+      { "glob": "**/Dockerfile", "reason": "container build" },
+      { "glob": "docker-compose.yml", "reason": "local stack" },
+      { "glob": "REVIEW.md", "reason": "review rules" },
+      { "glob": "AGENTS.md", "reason": "agent rules" },
+      { "glob": ".claude/**", "reason": "skills and agents" },
+      { "glob": "docs/review/risk-rules.json", "reason": "review rules" },
+      { "glob": "scripts/review/**", "reason": "review tooling" }
+    ],
+    "content": [
+      { "files": "src/**/*.cs", "pattern": "IgnoreQueryFilters", "reason": "bypasses the tenant filter" },
+      { "files": "src/**/*.cs", "pattern": "\\b(FromSql|ExecuteSql|SqlQuery)\\w*\\s*[(<]", "reason": "raw SQL" },
+      { "files": "src/**/*.cs", "pattern": "HasQueryFilter|CurrentUserId|EnforceTenant", "reason": "changes how UserId is filtered, stamped or checked" },
+      { "files": "src/**/*.cs", "pattern": "\\bUserId\\s*=[^=>]", "reason": "sets UserId" }
+    ]
+  },
+  "low": {
+    "$comment": "A diff is low only when every file matches one of these and nothing above matched.",
+    "paths": [
+      { "glob": "docs/**", "reason": "docs" },
+      { "glob": "**/*.md", "reason": "docs" },
+      { "glob": "design-system/**", "reason": "design docs" },
+      { "glob": "tests/**", "reason": "tests only" },
+      { "glob": "**/*.css", "reason": "styling" }
+    ]
+  }
+}

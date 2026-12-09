@@ -13,6 +13,10 @@ Some changes are `risk:high` wherever they live: a diff that adds `IgnoreQueryFi
 (`FromSql*`, `ExecuteSql*`, `SqlQuery*`), or that changes how `UserId` is filtered, stamped or
 checked. A repository or use case outside `Persistence/` can still leak another user's data.
 
+These rules are kept in `docs/review/risk-rules.json`, and `node scripts/review/risk-tier.mjs`
+applies them to a branch, reading the file from `main`. The script gives the minimum tier; a review
+may raise it, never lower it. The table below is the readable summary: change both together.
+
 | Tier | Paths and kinds of change | Human review |
 |---|---|---|
 | `risk:high` | `src/Budget.Api/Auth/`, `src/Budget.Api/RateLimiting/`, `src/Budget.Api/Hosting/`, `src/Budget.Api/Program.cs`; `src/Budget.Infrastructure/Persistence/` (DbContext, query filters, tenant stamping); `src/Budget.Infrastructure/Migrations/`; `src/Budget.Domain/` money and cycle rules (`Money.cs`, `Cycles/`, `Transactions/`); `RolloverCycles`, `Sync`, billing and subscriptions in `src/Budget.Application/`; `src/Budget.Jobs/`; `src/web/src/api/client.ts`, `src/web/src/offline/`, `src/web/src/pwa/`, `vite.config.ts`; `.github/`, `infra/`, any `Dockerfile`, `docker-compose.yml`; `REVIEW.md`, `AGENTS.md`, `.claude/skills/` | Ricky reads every line, plus a security pass (`/security-review`) |
