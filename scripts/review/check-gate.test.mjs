@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { checkGate } from './check-gate.mjs'
 import { ciCheck, evaluate, evidenceCheck, sizeCheck, taskCheck } from './lib/gate.mjs'
-import { sections } from './lib/gh.mjs'
+import { sections, withoutComments } from './lib/gh.mjs'
 import { renderMark } from './lib/smoke.mjs'
 
 const body = ({ task = '[BGT-4: Risk rules](https://app.notion.com/p/abc)', evidence = '- [x] `dotnet test`' } = {}) => `## Task
@@ -33,6 +33,13 @@ test('sections are split by heading, with hints removed', () => {
   const s = sections(body())
   assert.equal(s.Task, '[BGT-4: Risk rules](https://app.notion.com/p/abc)')
   assert.equal(s['Tests changed'], 'None.')
+})
+
+test('comments are cut out by position, nested or unclosed ones included', () => {
+  assert.equal(withoutComments('a<!-- x -->b'), 'ab')
+  assert.equal(withoutComments('a<!--<!-- x -->-->b'), 'a-->b')
+  assert.equal(withoutComments('a<!-- never closed'), 'a')
+  assert.equal(withoutComments('plain'), 'plain')
 })
 
 test('a ready PR with green CI, a task, evidence and a small diff passes', () => {
