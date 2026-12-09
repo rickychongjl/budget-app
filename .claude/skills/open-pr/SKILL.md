@@ -53,9 +53,9 @@ hint with the answer; do not leave hints in the body.
 
 - **Task:** the Notion link and the Task ID, or "No task:" and the reason.
 - **What changed and why:** a sentence or two, and what a reviewer should look at first.
-- **Risk tier:** tick exactly one box. Work it out from `git diff --stat origin/main...<branch>`
-  against the tier table in `REVIEW.md` on `main`; if the caller's tier is lower than the paths
-  say, tick the higher one and say why in a line under the boxes.
+- **Risk tier:** tick exactly one box. Run `node scripts/review/risk-tier.mjs --base origin/main --head origin/<branch>`
+  (it applies `docs/review/risk-rules.json` from `main`); if the caller's tier is lower than the
+  script's, tick the higher one and say why in a line under the boxes, quoting the script's reasons.
 - **Evidence:** tick a box only when its command ran and passed, and paste that command with the
   end of its output in the code block. A command that did not run, or could not run here (Docker,
   a sandbox refusal), stays unticked with a line saying "not run" and why. Never paste output you
