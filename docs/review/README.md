@@ -102,6 +102,18 @@ gh api "repos/rickychongjl/budget-app/issues?labels=review-miss&state=all&since=
 ```
 
 The log misses quiet undos and fix-forwards, and the comments call returns inline comments only.
+
+Then record what review decided for each PR merged since the last run (date of the oldest PR to
+include; PRs already in the file are skipped):
+
+```
+node scripts/review/review-metrics.mjs --since 2026-11-29
+```
+
+It appends to `pr-reviews.csv`: tier, verdict, rounds, smoke result, Important and security
+findings across rounds, and the agents' models and effort, read from the hidden records in each
+PR's comments. Commit the file with the week's `misses.md` and `metrics.csv` changes. Compare
+rounds and findings before and after changing a reviewer's model or effort.
 Ask an agent to group comments that share a problem across two or more PRs, then confirm them.
 Add a row to `metrics.csv` each week.
 
@@ -127,6 +139,7 @@ quality together, and read four-week trends, since one person's weekly numbers a
 | `misses.md` | Date, source, miss, cause, check |
 | `eval-cases/` | Bad diffs and the finding expected |
 | `metrics.csv` | Weekly numbers and the baseline |
+| `pr-reviews.csv` | One row per merged PR: tier, verdict, rounds, smoke, findings, agents |
 
 ## Not set up yet
 
