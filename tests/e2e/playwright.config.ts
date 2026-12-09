@@ -35,6 +35,19 @@ export default defineConfig({
       use: { ...devices['Pixel 7'], storageState: '.auth/demo.json' },
       dependencies: ['setup'],
     },
+    // One PR's smoke test (smoke/README.md), only when scripts/review/run-smoke.mjs sets SMOKE=1: its specs are
+    // written per PR into smoke/runs/, never committed, and every run is recorded for the PR's evidence.
+    ...(process.env.SMOKE === '1'
+      ? [
+          {
+            name: 'smoke',
+            testDir: './smoke/runs',
+            outputDir: './smoke/out/results',
+            use: { ...devices['iPhone 15'], storageState: '.auth/demo.json', video: 'on' as const, trace: 'on' as const },
+            dependencies: ['setup'],
+          },
+        ]
+      : []),
   ],
   webServer: {
     command: 'docker compose up -d --build',

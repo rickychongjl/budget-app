@@ -50,5 +50,32 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # A PR's smoke test (tests/e2e/smoke/README.md): Playwright and ffmpeg in a container, so nothing is installed on
+  # the host. Only with --profile smoke; scripts/review/run-smoke.mjs starts the stack and resets the demo first.
+  smoke:
+    profiles: ["smoke"]
+    build:
+      context: tests/e2e/smoke
+    working_dir: /repo/tests/e2e
+    environment:
+      E2E_BASE_URL: http://api:8080
+      SMOKE: "1"
+      E2E_SKIP_RESET: "1"
+    command:
+      - sh
+      - -c
+      - >-
+        npm ci --no-audit --no-fund &&
+        npx playwright test --project smoke; status=$$?;
+        node /repo/scripts/review/convert-media.mjs smoke/out; exit $$status
+    volumes:
+      - .:/repo
+      # Linux packages of its own, so the host's tests/e2e/node_modules is never overwritten.
+      - smoke-node-modules:/repo/tests/e2e/node_modules
+    depends_on:
+      api:
+        condition: service_started
+
 volumes:
   sql-data:
+  smoke-node-modules:

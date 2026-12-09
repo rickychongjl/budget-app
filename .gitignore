@@ -486,6 +486,8 @@ tests/e2e/.auth/
 tests/e2e/playwright-report/
 tests/e2e/blob-report/
 tests/e2e/.last-run.json
+tests/e2e/smoke/runs/
+tests/e2e/smoke/out/
 
 # Agent scratch. A Claude Code worktree under here is a full second copy of the
 # repo including node_modules, so it must never be committed. Repo skills and agents are the exceptions.
